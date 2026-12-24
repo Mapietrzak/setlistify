@@ -11,6 +11,8 @@
   --ink-muted: #b5b0a9;
   --line: rgb(255 255 255 / 0.12);
   --accent: #f5b83d;
+  --danger: #ff8fa3;
+  --success: #7fd49a;
   --glow-magenta: #d64078;
   --glow-violet: #5a46c8;
   --paper: #f7f2e6;
@@ -27,6 +29,8 @@
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
   --color-paper: var(--paper);
   --color-paper-shade: var(--paper-shade);
   --color-paper-ink: var(--paper-ink);
