@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+/*
+ * Theme values. A light theme can override these later without touching components.
+ * --accent will follow the current artist's album art.
+ */
+:root {
+  color-scheme: dark;
+  --stage: #0d0c10;
+  --ink: #f2ede4;
+  --ink-muted: #b5b0a9;
+  --line: rgb(255 255 255 / 0.12);
+  --accent: #f5b83d;
+  --glow-magenta: #d64078;
+  --glow-violet: #5a46c8;
+  --paper: #f7f2e6;
+  --paper-shade: #ece4d2;
+  --paper-ink: #1d1a22;
+  --paper-muted: #6b6470;
+  --strike: #b02f4e;
+  --done: #2a6e44;
+}
+
+@theme inline {
+  --color-stage: var(--stage);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-paper: var(--paper);
+  --color-paper-shade: var(--paper-shade);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-muted: var(--paper-muted);
+  --color-strike: var(--strike);
+  --color-done: var(--done);
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-hand: 'Caveat', 'Segoe Print', cursive;
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background-color: var(--stage);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+/* Stage lights over faint floorboards. */
+@utility stage-lights {
+  background-image:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 128px),
+    radial-gradient(ellipse 40% 65% at 78% -8%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 60% at 102% 70%, color-mix(in srgb, var(--glow-magenta) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 47% 47% at 10% 115%, color-mix(in srgb, var(--glow-violet) 20%, transparent), transparent 70%);
+}

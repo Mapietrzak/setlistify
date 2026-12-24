@@ -1,0 +1,4 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.scdn.co https://mosaic.scdn.co; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://api.listenbrainz.org https://labs.api.listenbrainz.org https://musicbrainz.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
