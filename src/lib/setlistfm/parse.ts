@@ -5,9 +5,15 @@ export interface RawSetlist {
   /** dd-MM-yyyy */
   eventDate: string;
   artist: RawArtist;
-  venue: { id: string; name: string; city?: { name?: string; country?: { name?: string } } };
+  venue: { id: string; name: string; city?: RawCity };
   tour?: { name?: string };
   sets?: { set?: { name?: string; encore?: number; song?: RawSong[] }[] };
+}
+
+interface RawCity {
+  name?: string;
+  stateCode?: string;
+  country?: { code?: string; name?: string };
 }
 
 export interface RawArtist {
@@ -51,6 +57,7 @@ export interface Show {
   /** yyyy-MM-dd */
   date: string;
   artist: Artist;
+  /** `city` includes the state where people usually give it, such as "Duluth, GA". */
   venue: { id: string; name: string; city: string; country: string };
   tour: string;
   sets: SongSet[];
@@ -60,6 +67,14 @@ export interface Show {
   filled?: boolean;
   /** True when the user filled in the songs, and setlist.fm has since got its own. */
   hasOfficial?: boolean;
+}
+
+/** Elsewhere the codes are often just numbers that nobody would recognise. */
+const COUNTRIES_WITH_STATES = ['US', 'CA', 'AU'];
+
+function cityName({ name = '', stateCode, country }: RawCity): string {
+  const hasState = name && stateCode && COUNTRIES_WITH_STATES.includes(country?.code ?? '');
+  return hasState ? `${name}, ${stateCode}` : name;
 }
 
 export function parseArtist(raw: RawArtist): Artist {
@@ -87,8 +102,8 @@ export function parseSetlist(raw: RawSetlist): Show {
     venue: {
       id: raw.venue.id,
       name: raw.venue.name,
-      city: raw.venue.city?.name ?? '',
-      country: raw.venue.city?.country?.name ?? '',
+      city: cityName(raw.venue.city ?? {}),
+      country: raw.venue.city?.country?.code === 'US' ? 'USA' : (raw.venue.city?.country?.name ?? ''),
     },
     tour: raw.tour?.name ?? '',
     sets,

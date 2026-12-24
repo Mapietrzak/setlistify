@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../../test/fakeStorage';
+import { placeName } from '../format';
 import { reloadSettings, updateSettings } from '../storage/settings';
 import { getNearbyShows, getOtherPerformers, getRecentShows, getShows, searchArtists } from './client';
 import type { RawSetlist } from './parse';
@@ -57,6 +58,18 @@ describe('parseSetlist', () => {
       ['', 1, 1],
     ]);
     expect(show.sets[1]!.songs[0]).toEqual({ title: 'Two', coverOf: 'Someone', tape: false });
+  });
+
+  it('gives the state only where people use it', () => {
+    const place = (name: string, stateCode: string, code: string, country: string) => {
+      const { venue } = parseSetlist(
+        raw({ venue: { id: 'v', name: '', city: { name, stateCode, country: { code, name: country } } } }),
+      );
+      return placeName(venue);
+    };
+    expect(place('Duluth', 'GA', 'US', 'United States')).toBe('Duluth, GA, USA');
+    expect(place('Toronto', 'ON', 'CA', 'Canada')).toBe('Toronto, ON, Canada');
+    expect(place('Dublin', '07', 'IE', 'Ireland')).toBe('Dublin, Ireland');
   });
 
   it('copes with missing details', () => {
