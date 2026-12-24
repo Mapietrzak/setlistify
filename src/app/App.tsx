@@ -4,6 +4,8 @@ import { FillPage } from '../features/fill/FillPage';
 import { LogPage } from '../features/log/LogPage';
 import { YearPlaylistPage } from '../features/log/YearPlaylistPage';
 import { PlaylistPage } from '../features/playlist/PlaylistPage';
+import { ReadyPage } from '../features/ready/ReadyPage';
+import { ReadySearchPage } from '../features/ready/ReadySearchPage';
 import { SetupPage } from '../features/setup/SetupPage';
 import { SpotifyCallback } from '../features/setup/SpotifyCallback';
 import { ArtistPage } from '../features/shows/ArtistPage';
@@ -22,6 +24,8 @@ export function App() {
           <Route path="setup" element={<SetupPage />} />
           <Route path="callback" element={<SpotifyCallback />} />
           <Route element={<RequireKey />}>
+            <Route path="ready" element={<ReadySearchPage />} />
+            <Route path="ready/:mbid" element={<ReadyPage />} />
             <Route path="shows" element={<ArtistSearchPage />} />
             <Route path="artist/:mbid" element={<ArtistPage />} />
             <Route path="show/:id" element={<ShowPage />} />

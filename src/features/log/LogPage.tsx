@@ -12,6 +12,7 @@ import { newSongs, recapOf } from '../../lib/tracker/year';
 import { LoadError } from '../shows/Status';
 import { TicketStub } from '../shows/TicketStub';
 import { AddShows } from './AddShows';
+import { ComingUp } from './ComingUp';
 import { useShows } from './useShows';
 
 /** The user's show log, a year at a time. */
@@ -22,6 +23,7 @@ export function LogPage() {
 
   return (
     <Page title="My shows">
+      <ComingUp />
       {years.length > 1 && (
         <nav aria-label="Years" className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-display text-2xl font-semibold">
           {years.map((item) => (

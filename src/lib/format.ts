@@ -10,3 +10,7 @@ export function countLabel(count: number, noun: string): string {
 export function placeName(venue: { city: string; country: string }): string {
   return [venue.city, venue.country].filter(Boolean).join(', ');
 }
+
+export function dateRange(first: string, last: string): string {
+  return first === last ? formatDate(first) : `${formatDate(first)} to ${formatDate(last)}`;
+}

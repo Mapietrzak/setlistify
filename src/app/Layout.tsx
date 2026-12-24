@@ -24,7 +24,8 @@ export function Page({ title, children }: { title?: string; children: ReactNode 
         <Link to="/" className="font-display text-2xl font-bold tracking-wide uppercase">
           Setlistify
         </Link>
-        <nav className="flex gap-6">
+        <nav className="flex flex-wrap gap-x-6 gap-y-1">
+          <HeaderLink to="/ready">Get ready</HeaderLink>
           <HeaderLink to="/shows">Find a show</HeaderLink>
           <HeaderLink to="/log">My shows</HeaderLink>
           <HeaderLink to="/setup">Setup</HeaderLink>

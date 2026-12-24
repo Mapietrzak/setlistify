@@ -11,8 +11,14 @@ const FIRST_RESULTS = 8;
 
 type LinkTo = (artist: Artist) => string;
 
+interface PickProps {
+  linkTo: LinkTo;
+  /** Also called when a result is clicked. */
+  onPick?: (artist: Artist) => void;
+}
+
 /** Search for an artist. The search is kept in the address as `q`, and `linkTo` says where each result goes. */
-export function ArtistSearch({ linkTo }: { linkTo: LinkTo }) {
+export function ArtistSearch(pick: PickProps) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q')?.trim() ?? '';
 
@@ -33,24 +39,24 @@ export function ArtistSearch({ linkTo }: { linkTo: LinkTo }) {
         </div>
         <Button type="submit">Search</Button>
       </form>
-      {query && <Results key={`results ${query}`} query={query} linkTo={linkTo} />}
+      {query && <Results key={`results ${query}`} query={query} {...pick} />}
     </>
   );
 }
 
-function Results({ query, linkTo }: { query: string; linkTo: LinkTo }) {
+function Results({ query, ...pick }: PickProps & { query: string }) {
   const { data: artists, error, retry } = useAsync(query, () => searchArtists(query));
   const [showAll, setShowAll] = useState(false);
 
   if (error) return <LoadError message={error} onRetry={retry} />;
   if (!artists) return <Loading>Searching setlist.fm…</Loading>;
-  if (artists.length === 0) return <NoResults query={query} linkTo={linkTo} />;
+  if (artists.length === 0) return <NoResults query={query} {...pick} />;
 
   const visible = showAll ? artists : artists.slice(0, FIRST_RESULTS);
   return (
     <>
       <div className="mt-10">
-        <ArtistList artists={visible} linkTo={linkTo} />
+        <ArtistList artists={visible} {...pick} />
       </div>
       {visible.length < artists.length && (
         <Button variant="quiet" className="mt-6" onClick={() => setShowAll(true)}>
@@ -61,7 +67,7 @@ function Results({ query, linkTo }: { query: string; linkTo: LinkTo }) {
   );
 }
 
-function NoResults({ query, linkTo }: { query: string; linkTo: LinkTo }) {
+function NoResults({ query, ...pick }: PickProps & { query: string }) {
   const { data: suggestions } = useAsync(query, () => suggestArtists(query));
 
   return (
@@ -73,19 +79,19 @@ function NoResults({ query, linkTo }: { query: string; linkTo: LinkTo }) {
       {suggestions && suggestions.length > 0 && (
         <>
           <h2 className="mt-8 font-display text-2xl font-semibold">Did you mean</h2>
-          <ArtistList artists={suggestions} linkTo={linkTo} />
+          <ArtistList artists={suggestions} {...pick} />
         </>
       )}
     </div>
   );
 }
 
-function ArtistList({ artists, linkTo }: { artists: Artist[]; linkTo: LinkTo }) {
+function ArtistList({ artists, linkTo, onPick }: PickProps & { artists: Artist[] }) {
   return (
     <ul className="mt-4 divide-y divide-line border-y border-line">
       {artists.map((artist) => (
         <li key={artist.mbid}>
-          <Link to={linkTo(artist)} className="block px-2 py-4 hover:bg-white/6">
+          <Link to={linkTo(artist)} onClick={() => onPick?.(artist)} className="block px-2 py-4 hover:bg-white/6">
             <span className="font-display text-2xl font-semibold">{artist.name}</span>
             {artist.disambiguation && <span className="block text-ink-muted">{artist.disambiguation}</span>}
           </Link>

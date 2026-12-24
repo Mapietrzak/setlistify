@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Page } from '../../app/Layout';
-import { Button, TextField } from '../../components/ui';
+import { Button, buttonStyles, TextField } from '../../components/ui';
 import { errorMessage } from '../../lib/errors';
 import type { ShowFilters, ShowPage } from '../../lib/setlistfm/client';
 import { getArtist, getShows } from '../../lib/setlistfm/client';
@@ -27,6 +27,9 @@ export function ArtistPage() {
   return (
     <Page title={artist.data?.name ?? 'Loading…'}>
       {artist.data?.disambiguation && <p className="mt-2 text-lg text-ink-muted">{artist.data.disambiguation}</p>}
+      <Link key="ready" to={`/ready/${mbid}`} className={`mt-6 ${buttonStyles.primary}`}>
+        Get ready for a show
+      </Link>
       <form
         key={`form ${filterKey}`}
         className="mt-8 flex flex-wrap items-end gap-3"

@@ -11,7 +11,7 @@ import { groupIntoNights } from '../../lib/tracker/year';
 
 /** Import from setlist.fm, and back up or restore the log. */
 export function AddShows() {
-  const { nights } = useShowLog();
+  const { nights, plans } = useShowLog();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [importError, setImportError] = useState('');
@@ -75,7 +75,7 @@ export function AddShows() {
         <div className="flex flex-wrap gap-3">
           <Button
             variant="quiet"
-            disabled={nights.length === 0}
+            disabled={nights.length + plans.length === 0}
             onClick={() => {
               downloadJson(`setlistify-shows-${localIsoDate()}.json`, exportLog());
               setBackupMessage('Backup saved to your downloads.');

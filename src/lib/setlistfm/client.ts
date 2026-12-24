@@ -105,6 +105,20 @@ export async function getNearbyShows(mbid: string, date: string): Promise<Show[]
   return shows;
 }
 
+/** An artist's latest shows with songs listed, newest first, and any upcoming ones setlist.fm will tell us about. */
+export async function getRecentShows(mbid: string): Promise<{ past: Show[]; upcoming: Show[] }> {
+  const today = localIsoDate();
+  const shows: Show[] = [];
+  const past = () => shows.filter((show) => show.songCount > 0 && show.date <= today);
+  for (let page = 1; page <= MAX_NEARBY_PAGES && past().length < NEARBY_SHOWS; page++) {
+    const data = await get<SetlistPage>(`/artist/${encodeURIComponent(mbid)}/setlists`, { p: String(page) });
+    shows.push(...(data?.setlist ?? []).map(parseSetlist));
+    if (!data || page * data.itemsPerPage >= data.total) break;
+  }
+  // Searches only look about two days ahead. Later shows can still be fetched by ID.
+  return { past: past(), upcoming: shows.filter((show) => show.songCount === 0 && show.date >= today).reverse() };
+}
+
 /** Other artists' setlists from the same venue and date: openers, or the rest of a festival day. */
 export async function getOtherPerformers(show: Show): Promise<Show[]> {
   const others: Show[] = [];

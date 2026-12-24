@@ -36,9 +36,6 @@ export async function handleSetlistfm(request: Request, deps: RelayDeps): Promis
   const apiKey = request.headers.get('x-api-key')?.trim();
   if (!apiKey) return failure(401, 'missing_key');
 
-  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
-  if (!(await deps.allowRequest(ip))) return failure(429, 'relay_rate_limited', { 'Retry-After': '60' });
-
   // Same query in a different order should share one cache entry. The key is never part of it.
   url.searchParams.sort();
   const target = `${UPSTREAM}${path}${url.search}`;
@@ -49,6 +46,10 @@ export async function handleSetlistfm(request: Request, deps: RelayDeps): Promis
     const hit = await deps.cache.match(target);
     if (hit) return reply(hit.body, 200, 'HIT');
   }
+
+  // Only requests that go on to setlist.fm count towards the limit.
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (!(await deps.allowRequest(ip))) return failure(429, 'relay_rate_limited', { 'Retry-After': '60' });
 
   let upstream: Response;
   try {

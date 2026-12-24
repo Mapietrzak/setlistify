@@ -12,7 +12,8 @@ export default defineConfig({
       runWorkerFirst: ['/api/*'],
     },
     env: {
-      RELAY_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 60, period: 60 } }),
+      // setlist.fm allows each key 2 requests a second.
+      RELAY_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 120, period: 60 } }),
     },
     // Requests carry users' setlist.fm keys, so don't keep request logs.
     observability: { enabled: false },

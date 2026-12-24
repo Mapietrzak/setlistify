@@ -36,16 +36,31 @@ export interface FilledSong {
   sure: boolean;
 }
 
+/** A show the user is going to. */
+export interface Plan {
+  /** The setlist.fm ID, or one starting with "plan-" if the user typed the details in. */
+  id: string;
+  /** yyyy-MM-dd */
+  date: string;
+  artist: Artist;
+  /** Such as "Gas South Arena, Duluth". */
+  place: string;
+  /** MusicBrainz IDs of the openers. */
+  openers: string[];
+}
+
 export interface ShowLog {
   /** Oldest first. */
   nights: Night[];
   playlists: Record<string, YearPlaylist>;
   /** By setlist ID. */
   sets: Record<string, FilledSet>;
+  /** Soonest first. */
+  plans: Plan[];
 }
 
 const STORAGE_KEY = 'setlistify:shows';
-const EMPTY: ShowLog = { nights: [], playlists: {}, sets: {} };
+const EMPTY: ShowLog = { nights: [], playlists: {}, sets: {}, plans: [] };
 
 let current: ShowLog | undefined;
 const listeners = new Set<() => void>();
@@ -73,7 +88,21 @@ export function subscribeToLog(listener: () => void): () => void {
 
 /** Add nights, or replace ones already logged. */
 export function saveNights(nights: Night[]): void {
-  update((log) => ({ ...log, nights: nights.reduce(withNight, log.nights) }));
+  const ids = loggedIds(nights);
+  update((log) => ({
+    ...log,
+    nights: nights.reduce(withNight, log.nights),
+    plans: log.plans.filter((plan) => !ids.has(plan.id)),
+  }));
+}
+
+/** Add a plan, or replace the one with the same ID. */
+export function savePlan(plan: Plan): void {
+  update((log) => ({ ...log, plans: withPlan(log.plans, plan) }));
+}
+
+export function removePlan(id: string): void {
+  update((log) => ({ ...log, plans: log.plans.filter((plan) => plan.id !== id) }));
 }
 
 export function removeNight(id: string): void {
@@ -140,6 +169,9 @@ export function importLog(text: string): number {
     }
     return {
       sets: { ...backup.sets, ...log.sets },
+      plans: backup.plans
+        .filter(({ id }) => !known.has(id) && !log.plans.some((plan) => plan.id === id))
+        .reduce(withPlan, log.plans),
       nights: backup.nights.filter((night) => !known.has(night.id)).reduce(withNight, log.nights),
       playlists,
     };
@@ -156,6 +188,10 @@ function withNight(nights: Night[], added: Night): Night[] {
   // Someone logged on their own earlier may turn out to be another act of this night.
   const rest = nights.filter((night) => night.id !== added.id && !added.others.includes(night.id));
   return [...rest, added].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function withPlan(plans: Plan[], added: Plan): Plan[] {
+  return [...plans.filter(({ id }) => id !== added.id), added].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function changePlaylist(year: string, change: (playlist: YearPlaylist) => YearPlaylist): void {
@@ -185,9 +221,9 @@ function read(): ShowLog {
 /** Keep only what has the right shape. */
 function clean(data: Record<string, unknown>): ShowLog {
   const nights = (Array.isArray(data.nights) ? data.nights : []).flatMap((night: unknown): Night[] => {
-    if (!isRecord(night) || typeof night.id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(String(night.date))) return [];
+    if (!isRecord(night) || typeof night.id !== 'string' || !isDate(night.date)) return [];
     const others = Array.isArray(night.others) ? night.others.filter((id) => typeof id === 'string') : [];
-    return [{ id: night.id, date: String(night.date), others }];
+    return [{ id: night.id, date: night.date, others }];
   });
   const playlists = Object.entries(isRecord(data.playlists) ? data.playlists : {}).flatMap(([year, playlist]) => {
     if (!/^\d{4}$/.test(year) || !isRecord(playlist)) return [];
@@ -212,14 +248,31 @@ function clean(data: Record<string, unknown>): ShowLog {
     nights: nights.reduce(withNight, []),
     playlists: Object.fromEntries(playlists),
     sets: Object.fromEntries(sets),
+    plans: (Array.isArray(data.plans) ? data.plans : []).flatMap(cleanPlan).reduce(withPlan, []),
   };
 }
 
 function cleanAct(act: unknown): Pick<FilledSet, 'act'> {
-  if (!isRecord(act) || typeof act.nightId !== 'string' || !isRecord(act.artist)) return {};
-  const { mbid, name, disambiguation } = act.artist;
-  if (typeof mbid !== 'string' || typeof name !== 'string') return {};
-  return { act: { nightId: act.nightId, artist: { mbid, name, disambiguation: String(disambiguation ?? '') } } };
+  if (!isRecord(act) || typeof act.nightId !== 'string') return {};
+  const artist = cleanArtist(act.artist);
+  return artist ? { act: { nightId: act.nightId, artist } } : {};
+}
+
+function cleanPlan(plan: unknown): Plan[] {
+  if (!isRecord(plan) || typeof plan.id !== 'string' || !isDate(plan.date)) return [];
+  const artist = cleanArtist(plan.artist);
+  if (!artist) return [];
+  const openers = Array.isArray(plan.openers) ? plan.openers.filter((id) => typeof id === 'string') : [];
+  return [{ id: plan.id, date: plan.date, artist, place: String(plan.place ?? ''), openers }];
+}
+
+function cleanArtist(artist: unknown): Artist | null {
+  if (!isRecord(artist) || typeof artist.mbid !== 'string' || typeof artist.name !== 'string') return null;
+  return { mbid: artist.mbid, name: artist.name, disambiguation: String(artist.disambiguation ?? '') };
+}
+
+function isDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
 }
 
 function parseJson(text: string): unknown {

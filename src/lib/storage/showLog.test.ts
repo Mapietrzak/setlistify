@@ -73,6 +73,25 @@ describe('show log', () => {
     expect(log.getLog()).toMatchObject({ sets: {}, nights: [{ others: ['x'] }] });
   });
 
+  it('keeps plans in date order until the show is logged, also through a backup', () => {
+    const artist = { mbid: 'm', name: 'Band', disambiguation: '' };
+    const plan = (id: string, date: string) => ({ id, date, artist, place: 'Hall', openers: ['o'] });
+    log.savePlan(plan('b', '2027-05-01'));
+    log.savePlan(plan('a', '2027-01-01'));
+    log.savePlan({ ...plan('a', '2027-01-01'), openers: [] });
+    expect(log.getLog().plans.map(({ id, openers }) => [id, openers.length])).toEqual([
+      ['a', 0],
+      ['b', 1],
+    ]);
+    const backup = log.exportLog();
+
+    log.saveNights([night('a', '2027-01-01')]);
+    expect(log.getLog().plans.map(({ id }) => id)).toEqual(['b']);
+    log.removePlan('b');
+    log.importLog(backup);
+    expect(log.getLog().plans).toEqual([plan('b', '2027-05-01')]);
+  });
+
   it('rejects other files and drops unsafe playlist links', () => {
     expect(() => log.importLog('{}')).toThrow("isn't a Setlistify show log");
     const bad = {
@@ -82,6 +101,6 @@ describe('show log', () => {
       playlists: { 2026: { id: 'p', url: 'javascript:x' } },
     };
     expect(log.importLog(JSON.stringify(bad))).toBe(0);
-    expect(log.getLog()).toEqual({ nights: [], playlists: {}, sets: {} });
+    expect(log.getLog()).toEqual({ nights: [], playlists: {}, sets: {}, plans: [] });
   });
 });

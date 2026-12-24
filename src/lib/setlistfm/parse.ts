@@ -96,6 +96,21 @@ export function parseSetlist(raw: RawSetlist): Show {
   };
 }
 
+/** The setlist ID in a setlist.fm link, or null if there isn't one. */
+export function setlistIdFrom(link: string): string | null {
+  const text = link.trim();
+  let url: URL;
+  try {
+    url = new URL(/^https?:/i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)setlist\.fm$/i.test(url.hostname)) return null;
+  // Links to a whole night end in an ID for the night, and name the setlist separately.
+  const id = url.searchParams.get('setlist') ?? url.pathname.match(/^\/setlist\/.*-([0-9a-f]+)\.html$/i)?.[1] ?? '';
+  return /^[0-9a-f]+$/i.test(id) ? id.toLowerCase() : null;
+}
+
 /** Swap between setlist.fm's dd-MM-yyyy and yyyy-MM-dd. */
 export function flipDate(date: string): string {
   return date.split('-').reverse().join('-');

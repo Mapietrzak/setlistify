@@ -3,6 +3,8 @@ import { performedSongs } from './year';
 
 const MAX_SHOWS = 8;
 const MAX_DAYS = 90;
+/** Fewer shows than this on the same tour say too little on their own. */
+const MIN_TOUR_SHOWS = 3;
 const DAY_MS = 86_400_000;
 
 export interface EstimatedSong {
@@ -27,7 +29,7 @@ export function estimateSetlist(target: { id: string; date: string; tour: string
   const daysAway = (show: Show) => Math.abs(Date.parse(show.date) - Date.parse(target.date)) / DAY_MS;
   const nearby = shows.filter((show) => show.id !== target.id && show.songCount > 0 && daysAway(show) <= MAX_DAYS);
   const sameTour = nearby.filter((show) => target.tour && show.tour === target.tour);
-  const closest = (sameTour.length ? sameTour : nearby)
+  const closest = (sameTour.length >= MIN_TOUR_SHOWS ? sameTour : nearby)
     .toSorted((a, b) => daysAway(a) - daysAway(b))
     .slice(0, MAX_SHOWS);
 
@@ -59,4 +61,10 @@ export function estimateSetlist(target: { id: string; date: string; tour: string
       .toSorted((a, b) => a.positions / a.playedAt - b.positions / b.playedAt)
       .map(({ positions: _, ...song }) => ({ ...song, likely: song.playedAt >= basis.length / 2 })),
   };
+}
+
+/** Guess what an artist will play next from their latest shows, given newest first. */
+export function forecastSetlist(shows: Show[]): Estimate {
+  const [latest] = shows;
+  return latest ? estimateSetlist({ id: '', date: latest.date, tour: latest.tour }, shows) : { basis: [], songs: [] };
 }

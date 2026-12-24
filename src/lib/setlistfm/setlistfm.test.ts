@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../../test/fakeStorage';
 import { reloadSettings, updateSettings } from '../storage/settings';
-import { getNearbyShows, getOtherPerformers, getShows, searchArtists } from './client';
+import { getNearbyShows, getOtherPerformers, getRecentShows, getShows, searchArtists } from './client';
 import type { RawSetlist } from './parse';
-import { parseSetlist } from './parse';
+import { parseSetlist, setlistIdFrom } from './parse';
 import { requestSetlistfm } from './request';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -103,6 +103,31 @@ it('lists other performers without the main act, even with no songs', async () =
   expect(String(fetchMock.mock.calls[0]![0])).toContain('date=19-10-2023');
 });
 
+it('finds the setlist ID in a link', () => {
+  const id = setlistIdFrom;
+  expect(id('https://www.setlist.fm/setlist/wisp/2026/gas-south-arena-duluth-ga-7b7272a4.html')).toBe('7b7272a4');
+  expect(id('www.setlist.fm/setlist/wisp/2026/arena-7b7272a4.html?x=1#y')).toBe('7b7272a4');
+  expect(id('https://www.setlist.fm/show/2027-02-18/globe-hall-33be68bd.html?setlist=b7b7da2')).toBe('b7b7da2');
+  expect(id('https://www.setlist.fm/show/2027-02-18/globe-hall-33be68bd.html')).toBeNull();
+  expect(id('https://evil.com/setlist/wisp/2026/arena-7b7272a4.html')).toBeNull();
+  expect(id('not a link')).toBeNull();
+});
+
+it('separates recent setlists from upcoming shows', async () => {
+  fetchMock.mockResolvedValue(
+    page(
+      [
+        raw({ id: 'soon', eventDate: '01-01-2999', sets: { set: [] } }),
+        raw({ sets: { set: [] } }),
+        raw({ id: 'last' }),
+      ],
+      3,
+    ),
+  );
+  const { past, upcoming } = await getRecentShows(newArtist());
+  expect([past, upcoming].map((shows) => shows.map(({ id }) => id))).toEqual([['last'], ['soon']]);
+});
+
 describe('getNearbyShows', () => {
   it('reads until there are enough shows from before the date', async () => {
     const day = (number: number, month: string) =>
@@ -145,6 +170,13 @@ describe('requestSetlistfm', () => {
     fetchMock.mockResolvedValue(new Response('', { status: 429, headers: { 'x-relay-error': 'relay_rate_limited' } }));
     await expect(requestSetlistfm('/x', {}, options)).rejects.toThrow('Too many requests');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("only skips the relay's cache when asked to", async () => {
+    fetchMock.mockImplementation(async () => Response.json({}));
+    await requestSetlistfm('/x', {}, options);
+    await requestSetlistfm('/x', {}, { ...options, fresh: true });
+    expect(fetchMock.mock.calls.map(([, init]) => init!.cache)).toEqual([undefined, 'no-store']);
   });
 
   it('explains a rejected key', async () => {

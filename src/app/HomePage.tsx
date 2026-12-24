@@ -16,17 +16,24 @@ export function HomePage() {
           Setlistify
         </h1>
         <p className="mt-6 max-w-lg text-xl text-balance text-ink-muted sm:text-2xl">
-          Turn a real concert setlist into a playlist you can play.
+          Learn the set before the show. Keep every one you've been to.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-4">
           {setlistfmKey && (
-            <Link to="/shows" className={buttonStyles.primary}>
-              Find a show
+            <>
+              <Link to="/ready" className={buttonStyles.primary}>
+                Get ready for a show
+              </Link>
+              <Link to="/shows" className={buttonStyles.quiet}>
+                Log a show you went to
+              </Link>
+            </>
+          )}
+          {!setlistfmKey && (
+            <Link to="/setup" className={buttonStyles.primary}>
+              Get set up
             </Link>
           )}
-          <Link to="/setup" className={setlistfmKey ? buttonStyles.quiet : buttonStyles.primary}>
-            {setlistfmKey ? 'Your setup' : 'Get set up'}
-          </Link>
         </div>
         <p className="mt-4 text-ink-muted">Free to use with your own Spotify and setlist.fm keys.</p>
       </div>

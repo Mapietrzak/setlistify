@@ -79,6 +79,14 @@ describe('setlist.fm relay', () => {
     expect(user.store.size).toBe(0);
   });
 
+  it('still gives saved answers to someone over the limit', async () => {
+    const { call, deps, fetch } = setup();
+    await call(SEARCH);
+    deps.allowRequest = async () => false;
+    expect((await call(SEARCH)).headers.get('x-relay-cache')).toBe('HIT');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('reports rate limits, redirects and network failures', async () => {
     const limited = setup();
     limited.deps.allowRequest = async () => false;

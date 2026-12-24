@@ -3,7 +3,7 @@ import { Page } from '../../app/Layout';
 import { PaperSetlist, SetBreak, SetlistSong } from '../../components/PaperSetlist';
 import { Button, buttonStyles, ExternalLink } from '../../components/ui';
 import { countLabel, formatDate, placeName } from '../../lib/format';
-import { getOtherPerformers, getShow } from '../../lib/setlistfm/client';
+import { getOtherPerformers, getShow, localIsoDate } from '../../lib/setlistfm/client';
 import type { Show, SongSet } from '../../lib/setlistfm/parse';
 import { removeFilledSet, saveNights } from '../../lib/storage/showLog';
 import { useShowLog } from '../../lib/storage/useShowLog';
@@ -125,11 +125,12 @@ function songsLabel(show: Show): string {
 }
 
 function Setlist({ show, fillLink }: { show: Show; fillLink: string }) {
+  const isPast = show.date <= localIsoDate();
   let position = 0;
   return (
     <div className="w-full max-w-sm">
       <PaperSetlist long title={show.artist.name} subtitle={`${show.venue.name}, ${formatDate(show.date)}`}>
-        {show.songCount === 0 && <li>No songs listed yet</li>}
+        {show.songCount === 0 && <li>{isPast ? 'No songs listed yet' : 'Coming soon'}</li>}
         {show.sets.flatMap((set, setIndex) => {
           const label = setLabel(set, setIndex);
           return [
@@ -159,7 +160,7 @@ function Setlist({ show, fillLink }: { show: Show; fillLink: string }) {
             setlist.fm now has this setlist.
           </p>
         )}
-        {(show.songCount === 0 || show.filled) && (
+        {isPast && (show.songCount === 0 || show.filled) && (
           <div className="flex flex-wrap justify-center gap-3 text-base">
             <Link to={fillLink} className={buttonStyles.quiet}>
               {show.filled ? 'Edit songs' : 'Fill in the songs'}
@@ -183,6 +184,7 @@ function Setlist({ show, fillLink }: { show: Show; fillLink: string }) {
             Source: <ExternalLink href={show.url}>{show.artist.name} setlist on setlist.fm</ExternalLink>
           </p>
         ) : (
+          isPast &&
           !isOwnAct(show.id) && (
             <p>
               Know the real setlist? <ExternalLink href={show.url}>Add it on setlist.fm</ExternalLink> and everyone gets
