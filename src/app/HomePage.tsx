@@ -28,7 +28,7 @@ export function HomePage() {
             {setlistfmKey ? 'Your setup' : 'Get set up'}
           </Link>
         </div>
-        <p className="mt-4 text-ink-muted">Browse real setlists now. Playlists are still in soundcheck.</p>
+        <p className="mt-4 text-ink-muted">Free to use with your own Spotify and setlist.fm keys.</p>
       </div>
       <div className="flex justify-center px-4">
         <PaperSetlist title="Tonight">

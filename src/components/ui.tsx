@@ -20,9 +20,11 @@ export function Button({ variant = 'primary', type = 'button', className = '', .
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string | null;
+  /** For ordinary text, rather than keys and IDs. */
+  prose?: boolean;
 }
 
-export function TextField({ label, error, ...props }: TextFieldProps) {
+export function TextField({ label, error, prose = false, ...props }: TextFieldProps) {
   const id = useId();
   return (
     <div>
@@ -34,10 +36,10 @@ export function TextField({ label, error, ...props }: TextFieldProps) {
         type="text"
         autoComplete="off"
         autoCapitalize="none"
-        spellCheck={false}
+        spellCheck={prose}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded-lg border border-line bg-black/30 px-4 py-2.5 font-mono"
+        className={`w-full rounded-lg border border-line bg-black/30 px-4 py-2.5 ${prose ? '' : 'font-mono'}`}
         {...props}
       />
       {error && (

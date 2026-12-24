@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Page } from '../../app/Layout';
 import { PaperSetlist, SetBreak, SetlistSong } from '../../components/PaperSetlist';
-import { ExternalLink } from '../../components/ui';
+import { buttonStyles, ExternalLink } from '../../components/ui';
 import { countLabel, formatDate, placeName } from '../../lib/format';
 import { getOtherPerformers, getShow } from '../../lib/setlistfm/client';
 import type { Show, SongSet } from '../../lib/setlistfm/parse';
@@ -24,14 +23,15 @@ export function ShowPage() {
 
 function ShowDetails({ show }: { show: Show }) {
   const others = useAsync('others', () => getOtherPerformers(show));
-  const [included, setIncluded] = useState<ReadonlySet<string>>(new Set());
+  // Kept in the address, so the choice survives going to the playlist page and back.
+  const [query, setQuery] = useSearchParams();
+  const included = new Set(query.get('with')?.split(',').filter(Boolean));
+  const chosen = others.data?.filter((other) => included.has(other.id)) ?? [];
 
   function toggle(id: string) {
-    setIncluded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    const next = new Set(included);
+    if (!next.delete(id)) next.add(id);
+    setQuery(next.size ? { with: [...next].join() } : {}, { replace: true, preventScrollReset: true });
   }
 
   return (
@@ -72,13 +72,20 @@ function ShowDetails({ show }: { show: Show }) {
         </fieldset>
       )}
 
+      {show.songCount > 0 && (
+        <Link
+          to={`/show/${show.id}/playlist${query.size ? `?${query}` : ''}`}
+          className={`mt-8 ${buttonStyles.primary}`}
+        >
+          Make a playlist
+        </Link>
+      )}
+
       <div className="mt-14 flex flex-col items-center gap-14">
         <Setlist show={show} />
-        {others.data
-          ?.filter((other) => included.has(other.id))
-          .map((other) => (
-            <Setlist key={other.id} show={other} />
-          ))}
+        {chosen.map((other) => (
+          <Setlist key={other.id} show={other} />
+        ))}
       </div>
     </>
   );

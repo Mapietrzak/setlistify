@@ -2,7 +2,7 @@
 
 Explore, track and play live music. Setlistify is a web app that turns real concert setlists from [setlist.fm](https://www.setlist.fm) into Spotify playlists.
 
-**Status:** early development. You can connect your accounts and browse real setlists. Making playlists comes next. The original command-line version is archived at [setlistify-cli](https://github.com/Mapietrzak/setlistify-cli).
+**Status:** early development. You can connect your accounts, browse real setlists and save them as Spotify playlists. A tracker for the shows you go to comes next. The original command-line version is archived at [setlistify-cli](https://github.com/Mapietrzak/setlistify-cli).
 
 ## How it works
 

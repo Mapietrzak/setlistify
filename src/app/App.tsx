@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { PlaylistPage } from '../features/playlist/PlaylistPage';
 import { SetupPage } from '../features/setup/SetupPage';
 import { SpotifyCallback } from '../features/setup/SpotifyCallback';
 import { ArtistPage } from '../features/shows/ArtistPage';
@@ -20,6 +21,7 @@ export function App() {
             <Route path="shows" element={<ArtistSearchPage />} />
             <Route path="artist/:mbid" element={<ArtistPage />} />
             <Route path="show/:id" element={<ShowPage />} />
+            <Route path="show/:id/playlist" element={<PlaylistPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
