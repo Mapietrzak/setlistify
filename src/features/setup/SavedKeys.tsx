@@ -1,6 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/ui';
+import { downloadJson } from '../../lib/download';
 import { errorMessage } from '../../lib/errors';
 import { exportKeys, forgetSettings, parseExportedKeys, updateSettings } from '../../lib/storage/settings';
 import { useSettings } from '../../lib/storage/useSettings';
@@ -13,12 +14,7 @@ export function SavedKeys() {
   const hasKeys = Boolean(spotifyClientId || setlistfmKey);
 
   function download() {
-    const url = URL.createObjectURL(new Blob([exportKeys()], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'setlistify-keys.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson('setlistify-keys.json', exportKeys());
     setMessage('Keys exported. Keep that file private.');
   }
 

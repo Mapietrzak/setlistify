@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { Page } from '../../app/Layout';
 import { Button, TextField } from '../../components/ui';
 import { errorMessage } from '../../lib/errors';
-import { countLabel, formatDate, placeName } from '../../lib/format';
 import type { ShowFilters, ShowPage } from '../../lib/setlistfm/client';
 import { getArtist, getShows } from '../../lib/setlistfm/client';
-import type { Show } from '../../lib/setlistfm/parse';
 import { useAsync } from '../../lib/useAsync';
 import { LoadError, Loading } from './Status';
+import { TicketStub } from './TicketStub';
 
 export function ArtistPage() {
   const { mbid = '' } = useParams();
@@ -117,29 +116,5 @@ function ShowList({ mbid, filters }: { mbid: string; filters: ShowFilters }) {
         </Button>
       )}
     </>
-  );
-}
-
-function TicketStub({ show }: { show: Show }) {
-  return (
-    <Link
-      to={`/show/${show.id}`}
-      className="group flex overflow-hidden rounded-lg border border-line bg-stage/70 hover:border-accent"
-    >
-      <span className="flex w-24 shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-line py-4 font-display uppercase">
-        <span className="text-lg leading-none text-accent">{formatDate(show.date, { month: 'short' })}</span>
-        <span className="text-4xl leading-tight font-bold">{formatDate(show.date, { day: 'numeric' })}</span>
-        <span className="leading-none text-ink-muted">{show.date.slice(0, 4)}</span>
-      </span>
-      <span className="min-w-0 flex-1 px-5 py-4">
-        <span className="block font-display text-2xl leading-tight font-semibold group-hover:text-accent">
-          {show.venue.name}
-        </span>
-        <span className="block text-ink-muted">{placeName(show.venue)}</span>
-        <span className="mt-1 block text-sm text-ink-muted">
-          {[show.tour, countLabel(show.songCount, 'song')].filter(Boolean).join(' · ')}
-        </span>
-      </span>
-    </Link>
   );
 }

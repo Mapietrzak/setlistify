@@ -5,7 +5,10 @@ import { buttonStyles, ExternalLink } from '../../components/ui';
 import { countLabel, formatDate, placeName } from '../../lib/format';
 import { getOtherPerformers, getShow } from '../../lib/setlistfm/client';
 import type { Show, SongSet } from '../../lib/setlistfm/parse';
+import { saveNights } from '../../lib/storage/showLog';
+import { useShowLog } from '../../lib/storage/useShowLog';
 import { useAsync } from '../../lib/useAsync';
+import { AttendButton } from '../log/AttendButton';
 import { LoadError, Loading } from './Status';
 
 export function ShowPage() {
@@ -25,13 +28,15 @@ function ShowDetails({ show }: { show: Show }) {
   const others = useAsync('others', () => getOtherPerformers(show));
   // Kept in the address, so the choice survives going to the playlist page and back.
   const [query, setQuery] = useSearchParams();
-  const included = new Set(query.get('with')?.split(',').filter(Boolean));
+  const logged = useShowLog().nights.find((night) => night.id === show.id);
+  const included = new Set(query.get('with')?.split(',').filter(Boolean) ?? logged?.others);
   const chosen = others.data?.filter((other) => included.has(other.id)) ?? [];
 
   function toggle(id: string) {
     const next = new Set(included);
     if (!next.delete(id)) next.add(id);
-    setQuery(next.size ? { with: [...next].join() } : {}, { replace: true, preventScrollReset: true });
+    setQuery({ with: [...next].join() }, { replace: true, preventScrollReset: true });
+    if (logged) saveNights([{ ...logged, others: [...next] }]);
   }
 
   return (
@@ -72,14 +77,17 @@ function ShowDetails({ show }: { show: Show }) {
         </fieldset>
       )}
 
-      {show.songCount > 0 && (
-        <Link
-          to={`/show/${show.id}/playlist${query.size ? `?${query}` : ''}`}
-          className={`mt-8 ${buttonStyles.primary}`}
-        >
-          Make a playlist
-        </Link>
-      )}
+      <div className="mt-8 flex flex-wrap items-center gap-4">
+        {show.songCount > 0 && (
+          <Link
+            to={`/show/${show.id}/playlist${included.size ? `?with=${[...included].join()}` : ''}`}
+            className={buttonStyles.primary}
+          >
+            Make a playlist
+          </Link>
+        )}
+        <AttendButton show={show} others={[...included]} />
+      </div>
 
       <div className="mt-14 flex flex-col items-center gap-14">
         <Setlist show={show} />

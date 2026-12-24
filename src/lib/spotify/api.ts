@@ -130,6 +130,7 @@ async function call(path: string, init: RequestInit & { headers?: Record<string,
         "Spotify didn't allow that. Try connecting Spotify again in setup, and check that the app's owner still has Premium.",
       );
     }
+    if (response.status === 404) throw new UserError("Spotify can't find that any more. It may have been deleted.");
     throw new UserError('Spotify is having trouble right now. Please try again shortly.');
   }
 }

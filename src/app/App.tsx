@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { LogPage } from '../features/log/LogPage';
+import { YearPlaylistPage } from '../features/log/YearPlaylistPage';
 import { PlaylistPage } from '../features/playlist/PlaylistPage';
 import { SetupPage } from '../features/setup/SetupPage';
 import { SpotifyCallback } from '../features/setup/SpotifyCallback';
@@ -22,6 +24,8 @@ export function App() {
             <Route path="artist/:mbid" element={<ArtistPage />} />
             <Route path="show/:id" element={<ShowPage />} />
             <Route path="show/:id/playlist" element={<PlaylistPage />} />
+            <Route path="log/:year?" element={<LogPage />} />
+            <Route path="log/:year/playlist" element={<YearPlaylistPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

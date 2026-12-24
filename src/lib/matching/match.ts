@@ -41,7 +41,7 @@ export function normalize(text: string): string {
     .trim();
 }
 
-function normalizeArtist(name: string): string {
+export function normalizeArtist(name: string): string {
   return normalize(name).replace(/^the (?=.)/, '');
 }
 
