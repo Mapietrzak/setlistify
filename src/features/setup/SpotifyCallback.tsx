@@ -6,9 +6,9 @@ import { errorMessage } from '../../lib/errors';
 import { finishLogin } from '../../lib/spotify/auth';
 
 // A login code only works once, but React runs effects twice in development. Share one attempt per code.
-let attempt: { query: string; result: Promise<void> } | undefined;
+let attempt: { query: string; result: Promise<string> } | undefined;
 
-function finishOnce(query: string): Promise<void> {
+function finishOnce(query: string): Promise<string> {
   if (attempt?.query !== query) attempt = { query, result: finishLogin(new URLSearchParams(query)) };
   return attempt.result;
 }
@@ -21,7 +21,7 @@ export function SpotifyCallback() {
   useEffect(() => {
     let active = true;
     finishOnce(window.location.search).then(
-      () => active && navigate('/setup', { replace: true }),
+      (returnTo) => active && navigate(returnTo, { replace: true }),
       (reason: unknown) => active && setError(errorMessage(reason)),
     );
     return () => {

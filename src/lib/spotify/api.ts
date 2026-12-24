@@ -127,7 +127,8 @@ function parseTrack(raw: RawTrack): Track {
   };
 }
 
-async function call(
+/** Send a request, waiting and trying again when Spotify asks for it. */
+export async function call(
   path: string,
   init: RequestInit & { headers?: Record<string, string> } = {},
 ): Promise<Response> {

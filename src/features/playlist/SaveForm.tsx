@@ -10,7 +10,7 @@ import { addTracks, createPlaylist, uploadCover } from '../../lib/spotify/api';
 import { useAsync } from '../../lib/useAsync';
 
 /** Spotify's limits. */
-const MAX_NAME = 100;
+export const MAX_NAME = 100;
 export const MAX_DESCRIPTION = 300;
 
 interface SaveFormProps {

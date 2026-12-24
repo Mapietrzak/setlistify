@@ -1,0 +1,281 @@
+import { useRef, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { Page } from '../../app/Layout';
+import { Button, ExternalLink, TextField } from '../../components/ui';
+import { errorMessage, UserError } from '../../lib/errors';
+import { countLabel } from '../../lib/format';
+import type { SongGroup, SplitMethod } from '../../lib/playlists/organize';
+import { moveSong, splitSongs } from '../../lib/playlists/organize';
+import type { Playlist } from '../../lib/spotify/api';
+import { addTracks, createPlaylist } from '../../lib/spotify/api';
+import type { LibrarySong } from '../../lib/spotify/library';
+import { getMyPlaylists, getPlaylistSongs } from '../../lib/spotify/library';
+import { useAsync } from '../../lib/useAsync';
+import { MAX_DESCRIPTION, MAX_NAME } from '../playlist/SaveForm';
+import { LoadError, Loading } from '../shows/Status';
+import { SkippedNote } from './SkippedNote';
+
+const METHODS: { method: SplitMethod; label: string; amount: number }[] = [
+  { method: 'artist', label: 'Artist', amount: 5 },
+  { method: 'decade', label: 'Decade', amount: 0 },
+  { method: 'added', label: 'Year added', amount: 0 },
+  { method: 'size', label: 'Number of songs', amount: 50 },
+];
+
+/** Turn one playlist into several new ones. */
+export function SplitPage() {
+  const { id = '' } = useParams();
+  const [read, setRead] = useState(0);
+  const { data, error, retry } = useAsync(id, async () => {
+    const playlist = (await getMyPlaylists()).find((item) => item.id === id);
+    if (!playlist) throw new UserError("That playlist isn't in your Spotify library any more.");
+    return { playlist, ...(await getPlaylistSongs(id, setRead)) };
+  });
+
+  return (
+    <Page title={data ? `Split ${data.playlist.name}` : 'Split a playlist'}>
+      <Link to="/playlists" className="mt-4 inline-block text-accent underline underline-offset-3 hover:text-ink">
+        Back to your playlists
+      </Link>
+      {error && <LoadError message={error} onRetry={retry} />}
+      {!data && !error && (
+        <Loading>{read > 0 ? `Reading the playlist… ${countLabel(read, 'song')}` : 'Reading the playlist…'}</Loading>
+      )}
+      {data && (
+        <>
+          <SkippedNote count={data.skipped} />
+          {data.songs.length < 2 ? (
+            <p className="mt-8 text-lg">There aren't enough songs in it to split.</p>
+          ) : (
+            <Split key={id} name={data.playlist.name} songs={data.songs} />
+          )}
+        </>
+      )}
+    </Page>
+  );
+}
+
+interface EditableGroup extends SongGroup {
+  ticked: boolean;
+}
+
+/** What's on Spotify so far for a group, so trying again after an error carries on from there. */
+interface Saved {
+  playlist: Playlist;
+  added: number;
+  done: boolean;
+}
+
+function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
+  const [{ method, amount }, setChoice] = useState(METHODS[0]!);
+  const [groups, setGroups] = useState(() => groupsFor(name, songs, METHODS[0]!));
+  const [stage, setStage] = useState<'editing' | 'saving' | 'failed' | 'saved'>('editing');
+  const [error, setError] = useState('');
+  const progress = useRef(new Map<string, Saved>());
+  const [savedCount, setSavedCount] = useState(0);
+  const chosen = groups.filter((group) => group.ticked && group.songs.length > 0);
+
+  function choose(choice: { method: SplitMethod; label: string; amount: number }) {
+    setChoice(choice);
+    setGroups(groupsFor(name, songs, choice));
+  }
+
+  function change(id: string, changes: Partial<EditableGroup>) {
+    setGroups((current) => current.map((group) => (group.id === id ? { ...group, ...changes } : group)));
+  }
+
+  function move(from: string, index: number, to: string) {
+    setGroups((current) => {
+      const ticked = new Map(current.map((group) => [group.id, group.ticked]));
+      return moveSong(current, from, index, to).map((group) => ({ ...group, ticked: ticked.get(group.id) ?? true }));
+    });
+  }
+
+  async function save() {
+    setStage('saving');
+    setError('');
+    try {
+      for (const group of chosen) {
+        let saved = progress.current.get(group.id);
+        if (saved?.done) continue;
+        if (!saved) {
+          const playlist = await createPlaylist({
+            name: (group.name.trim() || name).slice(0, MAX_NAME),
+            description: `Split from ${name}.`.slice(0, MAX_DESCRIPTION),
+            isPublic: false,
+          });
+          saved = { playlist, added: 0, done: false };
+          progress.current.set(group.id, saved);
+        }
+        const current = saved;
+        const start = current.added;
+        const uris = group.songs.slice(start).map(({ uri }) => uri);
+        await addTracks(current.playlist.id, uris, (count) => (current.added = start + count));
+        current.done = true;
+        setSavedCount((count) => count + 1);
+      }
+      setStage('saved');
+      window.scrollTo(0, 0);
+    } catch (reason) {
+      setError(errorMessage(reason));
+      setStage(progress.current.size > 0 ? 'failed' : 'editing');
+    }
+  }
+
+  if (stage === 'saved') {
+    return (
+      <section role="status" className="mt-8 rounded-xl border border-line bg-stage/70 p-6">
+        <h2 className="font-display text-3xl font-semibold">{countLabel(chosen.length, 'playlist')} ready</h2>
+        <p className="mt-2 text-lg text-ink-muted">They're saved to your Spotify account as private playlists.</p>
+        <ul className="mt-4 space-y-2">
+          {chosen.map((group) => (
+            <li key={group.id}>
+              <ExternalLink href={progress.current.get(group.id)!.playlist.url}>{group.name}</ExternalLink>{' '}
+              <span className="text-ink-muted">({countLabel(group.songs.length, 'song')})</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  const editing = stage === 'editing';
+  return (
+    <>
+      <fieldset disabled={!editing}>
+        <div role="group" aria-label="Split by" className="mt-6 flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-lg">Split by</span>
+          {METHODS.map((choice) => (
+            <Button
+              key={choice.method}
+              variant="quiet"
+              className="aria-pressed:border-accent aria-pressed:text-accent"
+              aria-pressed={method === choice.method}
+              onClick={() => choose(choice)}
+            >
+              {choice.label}
+            </Button>
+          ))}
+        </div>
+        {(method === 'artist' || method === 'size') && (
+          <div className="mt-5 max-w-xs">
+            <TextField
+              key={method}
+              label={method === 'artist' ? 'Fewest songs for an artist to get a playlist' : 'Songs in each playlist'}
+              type="number"
+              min={1}
+              max={10_000}
+              defaultValue={amount}
+              onChange={(event) => {
+                const value = event.target.valueAsNumber;
+                if (value >= 1) choose({ method, label: '', amount: value });
+              }}
+            />
+          </div>
+        )}
+        {method === 'decade' && (
+          <p className="mt-4 text-ink-muted">
+            Goes by when the album came out, so remasters and greatest hits may land in a later decade.
+          </p>
+        )}
+
+        <h2 className="mt-10 font-display text-3xl font-semibold">{countLabel(groups.length, 'group')}</h2>
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {groups.map((group) => (
+            <Group key={group.id} group={group} groups={groups} onChange={change} onMove={move} />
+          ))}
+        </ul>
+      </fieldset>
+      {error && (
+        <p role="alert" className="mt-6 text-danger">
+          {stage === 'failed' && `Not everything was saved (${savedCount} of ${chosen.length} finished). `}
+          {error}
+        </p>
+      )}
+      <Button className="mt-8" disabled={chosen.length === 0 || stage === 'saving'} onClick={save}>
+        {stage === 'saving'
+          ? `Saving ${Math.min(savedCount + 1, chosen.length)} of ${chosen.length}…`
+          : stage === 'failed'
+            ? 'Finish the playlists'
+            : `Create ${countLabel(chosen.length, 'playlist')}`}
+      </Button>
+    </>
+  );
+}
+
+function groupsFor(name: string, songs: LibrarySong[], options: { method: SplitMethod; amount: number }) {
+  return splitSongs(songs, options).map((group): EditableGroup => {
+    // Keep the original's name, so they're easy to find together on Spotify. Shorten it rather than the group's.
+    const room = Math.max(0, MAX_NAME - group.name.length - 2);
+    return { ...group, name: `${name.slice(0, room)}: ${group.name}`.slice(0, MAX_NAME), ticked: true };
+  });
+}
+
+interface GroupProps {
+  group: EditableGroup;
+  groups: EditableGroup[];
+  onChange: (id: string, changes: Partial<EditableGroup>) => void;
+  onMove: (from: string, index: number, to: string) => void;
+}
+
+function Group({ group, groups, onChange, onMove }: GroupProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className={`px-2 py-3 ${group.ticked ? '' : 'text-ink-muted'}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <input
+          type="checkbox"
+          aria-label={`Make ${group.name}`}
+          className="size-4 shrink-0 cursor-pointer accent-accent"
+          checked={group.ticked}
+          onChange={() => onChange(group.id, { ticked: !group.ticked })}
+        />
+        <input
+          type="text"
+          aria-label="Playlist name"
+          maxLength={MAX_NAME}
+          autoComplete="off"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-black/30 px-3 py-1.5"
+          value={group.name}
+          onChange={(event) => onChange(group.id, { name: event.target.value })}
+        />
+        <button
+          type="button"
+          aria-expanded={open}
+          className="shrink-0 cursor-pointer text-sm text-accent underline underline-offset-3 hover:text-ink"
+          onClick={() => setOpen(!open)}
+        >
+          {countLabel(group.songs.length, 'song')}
+        </button>
+      </div>
+      {open && (
+        <ul className="mt-3 space-y-2 pl-8">
+          {group.songs.map((song, index) => (
+            <li key={`${song.uri} ${index}`} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="min-w-40 flex-1 wrap-break-word">
+                {song.title} <span className="text-sm text-ink-muted">by {song.artists.join(', ')}</span>
+              </span>
+              {groups.length > 1 && (
+                <select
+                  aria-label={`Move ${song.title}`}
+                  className="max-w-48 rounded-lg border border-line bg-stage px-2 py-1 text-sm"
+                  value=""
+                  onChange={(event) => onMove(group.id, index, event.target.value)}
+                >
+                  <option value="">Move to…</option>
+                  {groups
+                    .filter((other) => other.id !== group.id)
+                    .map((other) => (
+                      <option key={other.id} value={other.id}>
+                        {other.name}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

@@ -4,6 +4,10 @@ import { FillPage } from '../features/fill/FillPage';
 import { LogPage } from '../features/log/LogPage';
 import { YearPlaylistPage } from '../features/log/YearPlaylistPage';
 import { PlaylistPage } from '../features/playlist/PlaylistPage';
+import { CombinePage } from '../features/playlists/CombinePage';
+import { PlaylistAccess } from '../features/playlists/PlaylistAccess';
+import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
+import { SplitPage } from '../features/playlists/SplitPage';
 import { ReadyPage } from '../features/ready/ReadyPage';
 import { ReadySearchPage } from '../features/ready/ReadySearchPage';
 import { SetupPage } from '../features/setup/SetupPage';
@@ -23,6 +27,11 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="setup" element={<SetupPage />} />
           <Route path="callback" element={<SpotifyCallback />} />
+          <Route element={<PlaylistAccess />}>
+            <Route path="playlists" element={<PlaylistsPage />} />
+            <Route path="playlists/combine" element={<CombinePage />} />
+            <Route path="playlists/:id/split" element={<SplitPage />} />
+          </Route>
           <Route element={<RequireKey />}>
             <Route path="ready" element={<ReadySearchPage />} />
             <Route path="ready/:mbid" element={<ReadyPage />} />

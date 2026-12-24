@@ -28,6 +28,7 @@ export function Page({ title, children }: { title?: string; children: ReactNode 
           <HeaderLink to="/ready">Get ready</HeaderLink>
           <HeaderLink to="/shows">Find a show</HeaderLink>
           <HeaderLink to="/log">My shows</HeaderLink>
+          <HeaderLink to="/playlists">Playlists</HeaderLink>
           <HeaderLink to="/setup">Setup</HeaderLink>
         </nav>
       </header>

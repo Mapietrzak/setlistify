@@ -8,13 +8,16 @@ const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const PENDING_KEY = 'setlistify:spotify-login';
 const EXPIRY_MARGIN_MS = 60_000;
 
-/** Only what creating a playlist with cover art needs. Later features can ask for more. */
+/** Only what creating a playlist with cover art needs. Other features ask for more when they're first used. */
 const SCOPES = ['playlist-modify-private', 'playlist-modify-public', 'ugc-image-upload'];
+
+export const READ_PLAYLISTS = 'playlist-read-private';
 
 interface TokenResponse {
   access_token: string;
   refresh_token?: string;
   expires_in: number;
+  scope?: string;
 }
 
 export function redirectUri(): string {
@@ -25,18 +28,29 @@ export function isClientId(value: string): boolean {
   return /^[0-9a-f]{32}$/i.test(value);
 }
 
+interface LoginOptions {
+  /** Permission to ask for on top of the usual ones. */
+  extraScope?: string;
+  /** The page to come back to afterwards. */
+  returnTo?: string;
+}
+
 /** Save the client ID and return the Spotify page to send the user to. */
-export async function startLogin(clientId: string): Promise<string> {
+export async function startLogin(clientId: string, options: LoginOptions = {}): Promise<string> {
+  const { extraScope, returnTo = '/setup' } = options;
   const verifier = randomString(48);
   const state = randomString(16);
+  // A new login replaces the old one, so ask again for whatever that one had.
+  const granted = getSettings().spotify?.scopes ?? [];
+  const scopes = new Set([...SCOPES, ...granted, ...(extraScope ? [extraScope] : [])]);
   updateSettings({ spotifyClientId: clientId });
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state }));
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo }));
 
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
     redirect_uri: redirectUri(),
-    scope: SCOPES.join(' '),
+    scope: [...scopes].join(' '),
     state,
     code_challenge_method: 'S256',
     code_challenge: await challengeFor(verifier),
@@ -44,11 +58,12 @@ export async function startLogin(clientId: string): Promise<string> {
   return `${AUTHORIZE_URL}?${params}`;
 }
 
-/** Finish the login using the query string Spotify sent back. */
-export async function finishLogin(query: URLSearchParams): Promise<void> {
+/** Finish the login using the query string Spotify sent back. Returns the page to go to next. */
+export async function finishLogin(query: URLSearchParams): Promise<string> {
   const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as {
     verifier: string;
     state: string;
+    returnTo?: string;
   } | null;
   sessionStorage.removeItem(PENDING_KEY);
 
@@ -83,8 +98,10 @@ export async function finishLogin(query: URLSearchParams): Promise<void> {
       expiresAt: Date.now() + token.expires_in * 1000,
       approvedAt: Date.now(),
       accountName,
+      scopes: token.scope?.split(' ') ?? [],
     },
   });
+  return pending.returnTo ?? '/setup';
 }
 
 /** A working access token, refreshed when needed. */

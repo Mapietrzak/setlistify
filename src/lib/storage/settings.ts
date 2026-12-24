@@ -8,6 +8,8 @@ export interface SpotifySession {
   /** When the user approved the login. Refresh tokens die 6 months after this, however often they're used. */
   approvedAt: number;
   accountName: string;
+  /** The permissions Spotify granted. Missing from logins made before this was kept. */
+  scopes?: string[];
 }
 
 export interface Settings {

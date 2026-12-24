@@ -43,6 +43,21 @@ describe('Spotify login', () => {
     expect(getSettings().spotify).toMatchObject({ accessToken: 'a', refreshToken: 'r', accountName: 'Sam' });
   });
 
+  it('asks for extra permission on top of what was granted, and returns to the same page', async () => {
+    updateSettings({ spotifyClientId: 'client', spotify: { ...expired, scopes: ['already-granted'] } });
+    const url = new URL(await startLogin('client', { extraScope: 'extra', returnTo: '/playlists' }));
+    const asked = url.searchParams.get('scope')!;
+    expect(asked.split(' ')).toEqual(expect.arrayContaining(['playlist-modify-private', 'already-granted', 'extra']));
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 3600, scope: 'one extra' }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: 'sam1' }));
+    const query = new URLSearchParams({ code: 'c', state: url.searchParams.get('state')! });
+    expect(await finishLogin(query)).toBe('/playlists');
+    expect(getSettings().spotify?.scopes).toEqual(['one', 'extra']);
+  });
+
   it('rejects a response with the wrong state, and one used twice', async () => {
     const { state } = await begin();
     await expect(finishLogin(new URLSearchParams({ code: 'c', state: 'forged' }))).rejects.toThrow('out of date');
