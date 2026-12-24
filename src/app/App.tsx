@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AddActPage } from '../features/fill/AddActPage';
+import { FillPage } from '../features/fill/FillPage';
 import { LogPage } from '../features/log/LogPage';
 import { YearPlaylistPage } from '../features/log/YearPlaylistPage';
 import { PlaylistPage } from '../features/playlist/PlaylistPage';
@@ -23,6 +25,8 @@ export function App() {
             <Route path="shows" element={<ArtistSearchPage />} />
             <Route path="artist/:mbid" element={<ArtistPage />} />
             <Route path="show/:id" element={<ShowPage />} />
+            <Route path="show/:id/fill" element={<FillPage />} />
+            <Route path="show/:id/add-act" element={<AddActPage />} />
             <Route path="show/:id/playlist" element={<PlaylistPage />} />
             <Route path="log/:year?" element={<LogPage />} />
             <Route path="log/:year/playlist" element={<YearPlaylistPage />} />

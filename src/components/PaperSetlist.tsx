@@ -27,13 +27,13 @@ export function PaperSetlist({ title, subtitle, long = false, children }: PaperS
 
 interface SetlistSongProps {
   position?: number;
-  /** "skipped" songs are crossed out, "done" songs are ticked off, "tape" songs weren't performed. */
-  state?: 'skipped' | 'done' | 'tape';
+  /** "skipped" songs are crossed out, "done" songs are ticked off, "tape" songs weren't performed, "guess" ones may not have been. */
+  state?: 'skipped' | 'done' | 'tape' | 'guess';
   note?: string;
   children: ReactNode;
 }
 
-const SONG_STYLES = { skipped: '', done: 'text-done', tape: 'text-paper-muted' };
+const SONG_STYLES = { skipped: '', done: 'text-done', tape: 'text-paper-muted', guess: '' };
 
 export function SetlistSong({ position, state, note, children }: SetlistSongProps) {
   return (
@@ -42,6 +42,13 @@ export function SetlistSong({ position, state, note, children }: SetlistSongProp
       <span className="min-w-0 wrap-break-word">
         {state === 'skipped' ? <s className="text-paper-muted decoration-strike decoration-3">{children}</s> : children}
         {state === 'done' && ' ✓'}
+        {state === 'guess' && (
+          <span className="text-paper-muted">
+            {' '}
+            <span aria-hidden="true">?</span>
+            <span className="sr-only">(estimated)</span>
+          </span>
+        )}
         {note && <span className="block text-xl leading-tight text-paper-muted">{note}</span>}
       </span>
     </li>

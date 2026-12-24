@@ -34,6 +34,8 @@ export interface Song {
   coverOf: string | null;
   /** Intro or walk-on music played from a recording, not performed. */
   tape: boolean;
+  /** A guess from nearby shows, not something anyone recorded. */
+  estimated?: boolean;
 }
 
 export interface SongSet {
@@ -54,6 +56,10 @@ export interface Show {
   sets: SongSet[];
   /** Performed songs, without tapes. */
   songCount: number;
+  /** True when the user filled in the songs. */
+  filled?: boolean;
+  /** True when the user filled in the songs, and setlist.fm has since got its own. */
+  hasOfficial?: boolean;
 }
 
 export function parseArtist(raw: RawArtist): Artist {

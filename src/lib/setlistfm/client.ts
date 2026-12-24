@@ -5,10 +5,12 @@ import { flipDate, parseArtist, parseSetlist } from './parse';
 import { requestSetlistfm } from './request';
 
 const CACHE_MS = 10 * 60_000;
-/** Pages to look through for shows with songs before asking the user to load more. */
+/** Pages to look through for past shows before asking the user to load more. */
 const MAX_EMPTY_PAGES = 3;
-/** Setlists are often filled in days later, so recent shows are listed even without songs. */
-const RECENT_DAYS = 30;
+/** Pages to look through for shows around a date. */
+const MAX_NEARBY_PAGES = 8;
+/** Enough shows on each side of a date to estimate a setlist from. */
+const NEARBY_SHOWS = 8;
 
 interface SetlistPage {
   setlist?: RawSetlist[];
@@ -55,10 +57,9 @@ export async function getArtist(mbid: string): Promise<Artist> {
   return parseArtist(data);
 }
 
-/** An artist's past shows that have songs listed, or are recent, newest first. */
+/** An artist's past shows, newest first. Some have no songs listed. */
 export async function getShows(mbid: string, filters: ShowFilters, startPage = 1): Promise<ShowPage> {
   const today = localIsoDate();
-  const recent = localIsoDate(-RECENT_DAYS);
   for (let page = startPage; ; page++) {
     const data = await get<SetlistPage>('/search/setlists', {
       artistMbid: mbid,
@@ -66,9 +67,7 @@ export async function getShows(mbid: string, filters: ShowFilters, startPage = 1
       cityName: filters.city,
       p: String(page),
     });
-    const shows = (data?.setlist ?? [])
-      .map(parseSetlist)
-      .filter((show) => show.date <= today && (show.songCount > 0 || show.date >= recent));
+    const shows = (data?.setlist ?? []).map(parseSetlist).filter((show) => show.date <= today);
     const nextPage = data && page * data.itemsPerPage < data.total ? page + 1 : null;
     if (shows.length > 0 || nextPage === null || nextPage - startPage >= MAX_EMPTY_PAGES) return { shows, nextPage };
   }
@@ -78,6 +77,32 @@ export async function getShow(id: string): Promise<Show> {
   const data = await get<RawSetlist>(`/setlist/${encodeURIComponent(id)}`);
   if (!data) throw new UserError("setlist.fm doesn't have that show. It may have been removed.");
   return parseSetlist(data);
+}
+
+/** An artist's shows with songs listed, from before and after a date. */
+export async function getNearbyShows(mbid: string, date: string): Promise<Show[]> {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const shows: Show[] = [];
+  // Newest first, so everything after the date has been read by the time there are enough from before it.
+  async function read(ofYear: number) {
+    for (let page = 1; page <= MAX_NEARBY_PAGES; page++) {
+      const data = await get<SetlistPage>('/search/setlists', {
+        artistMbid: mbid,
+        year: String(ofYear),
+        cityName: '',
+        p: String(page),
+      });
+      shows.push(...(data?.setlist ?? []).map(parseSetlist).filter((show) => show.songCount > 0));
+      const before = shows.filter((show) => show.date < date).length;
+      if (!data || page * data.itemsPerPage >= data.total || before >= NEARBY_SHOWS) return;
+    }
+  }
+  await read(year);
+  if (shows.length < NEARBY_SHOWS && month <= 3) await read(year - 1);
+  if (shows.length < NEARBY_SHOWS && month >= 10 && String(year + 1) <= localIsoDate().slice(0, 4))
+    await read(year + 1);
+  return shows;
 }
 
 /** Other artists' setlists from the same venue and date: openers, or the rest of a festival day. */
@@ -92,7 +117,7 @@ export async function getOtherPerformers(show: Show): Promise<Show[]> {
     others.push(...(data?.setlist ?? []).map(parseSetlist));
     if (!data || page * data.itemsPerPage >= data.total) break;
   }
-  return others.filter((other) => other.artist.mbid !== show.artist.mbid && other.songCount > 0);
+  return others.filter((other) => other.artist.mbid !== show.artist.mbid);
 }
 
 /** Every past show a setlist.fm user has marked as attended. */
@@ -114,9 +139,7 @@ export async function getAttendedShows(username: string): Promise<Show[]> {
   return shows.filter((show) => show.date <= today);
 }
 
-/** Today, or some days from it, as yyyy-MM-dd in the user's time zone. */
-export function localIsoDate(offsetDays = 0): string {
-  const date = new Date();
-  date.setDate(date.getDate() + offsetDays);
-  return date.toLocaleDateString('en-CA');
+/** Today as yyyy-MM-dd in the user's time zone. */
+export function localIsoDate(): string {
+  return new Date().toLocaleDateString('en-CA');
 }

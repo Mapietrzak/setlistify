@@ -1,7 +1,8 @@
 import { UserError } from '../errors';
+import type { Artist } from '../setlistfm/parse';
 
 /**
- * The shows the user went to. Only IDs, dates and playlist records are kept.
+ * The shows the user went to. Only IDs, dates, playlist records and songs the user filled in are kept.
  * Setlists are fetched again when needed, since setlist.fm only allows short caching.
  */
 
@@ -21,14 +22,30 @@ export interface YearPlaylist {
   songs: Record<string, string | null>;
 }
 
+/** Songs the user filled in because setlist.fm doesn't have them. */
+export interface FilledSet {
+  songs: FilledSong[];
+  /** Set when setlist.fm doesn't list the act that night at all. */
+  act?: { nightId: string; artist: Artist };
+}
+
+export interface FilledSong {
+  title: string;
+  coverOf: string | null;
+  /** True if the user remembers it, false if it's a guess from nearby shows. */
+  sure: boolean;
+}
+
 export interface ShowLog {
   /** Oldest first. */
   nights: Night[];
   playlists: Record<string, YearPlaylist>;
+  /** By setlist ID. */
+  sets: Record<string, FilledSet>;
 }
 
 const STORAGE_KEY = 'setlistify:shows';
-const EMPTY: ShowLog = { nights: [], playlists: {} };
+const EMPTY: ShowLog = { nights: [], playlists: {}, sets: {} };
 
 let current: ShowLog | undefined;
 const listeners = new Set<() => void>();
@@ -61,6 +78,20 @@ export function saveNights(nights: Night[]): void {
 
 export function removeNight(id: string): void {
   update((log) => ({ ...log, nights: log.nights.filter((night) => night.id !== id) }));
+}
+
+export function saveFilledSet(id: string, set: FilledSet): void {
+  update((log) => ({ ...log, sets: { ...log.sets, [id]: set } }));
+}
+
+/** Go back to whatever setlist.fm has. An act the user added themselves disappears. */
+export function removeFilledSet(id: string): void {
+  update((log) => {
+    const { [id]: removed, ...sets } = log.sets;
+    if (!removed?.act) return { ...log, sets };
+    const nights = log.nights.map((night) => ({ ...night, others: night.others.filter((other) => other !== id) }));
+    return { ...log, sets, nights };
+  });
 }
 
 export function startYearPlaylist(year: string, playlist: { id: string; url: string }): void {
@@ -107,7 +138,11 @@ export function importLog(text: string): number {
       const mine = log.playlists[year];
       if (mine?.id === saved.id) playlists[year] = { ...mine, songs: { ...saved.songs, ...mine.songs } };
     }
-    return { nights: backup.nights.filter((night) => !known.has(night.id)).reduce(withNight, log.nights), playlists };
+    return {
+      sets: { ...backup.sets, ...log.sets },
+      nights: backup.nights.filter((night) => !known.has(night.id)).reduce(withNight, log.nights),
+      playlists,
+    };
   });
   return getLog().nights.length - before;
 }
@@ -164,7 +199,27 @@ function clean(data: Record<string, unknown>): ShowLog {
     );
     return [[year, { id, url, songs: Object.fromEntries(kept) }] as const];
   });
-  return { nights: nights.reduce(withNight, []), playlists: Object.fromEntries(playlists) };
+  const sets = Object.entries(isRecord(data.sets) ? data.sets : {}).flatMap(([id, set]) => {
+    if (!isRecord(set) || !Array.isArray(set.songs)) return [];
+    const songs = set.songs.flatMap((song: unknown): FilledSong[] => {
+      if (!isRecord(song) || typeof song.title !== 'string' || !song.title) return [];
+      const coverOf = typeof song.coverOf === 'string' ? song.coverOf : null;
+      return [{ title: song.title, coverOf, sure: song.sure === true }];
+    });
+    return [[id, { songs, ...cleanAct(set.act) }] as const];
+  });
+  return {
+    nights: nights.reduce(withNight, []),
+    playlists: Object.fromEntries(playlists),
+    sets: Object.fromEntries(sets),
+  };
+}
+
+function cleanAct(act: unknown): Pick<FilledSet, 'act'> {
+  if (!isRecord(act) || typeof act.nightId !== 'string' || !isRecord(act.artist)) return {};
+  const { mbid, name, disambiguation } = act.artist;
+  if (typeof mbid !== 'string' || typeof name !== 'string') return {};
+  return { act: { nightId: act.nightId, artist: { mbid, name, disambiguation: String(disambiguation ?? '') } } };
 }
 
 function parseJson(text: string): unknown {

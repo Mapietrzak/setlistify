@@ -7,6 +7,7 @@ export type LoadedShows = ReadonlyMap<string, Show>;
 
 export interface KeyedSong extends WantedSong {
   key: string;
+  estimated: boolean;
 }
 
 /** Identifies a song however it's written. A cover counts as the original artist's song, whoever plays it. */
@@ -20,9 +21,9 @@ export function performedSongs(show: Show): KeyedSong[] {
   return show.sets
     .flatMap((set) => set.songs)
     .filter((song) => !song.tape)
-    .map(({ title, coverOf }) => {
+    .map(({ title, coverOf, estimated = false }) => {
       const song = { title, coverOf, performer: show.artist.name };
-      return { ...song, key: songKey(song) };
+      return { ...song, key: songKey(song), estimated };
     });
 }
 
@@ -48,6 +49,8 @@ export interface Tally {
   name: string;
   detail: string;
   count: number;
+  /** How many of those are only a guess. */
+  estimated: number;
 }
 
 export interface Recap {
@@ -56,6 +59,8 @@ export interface Recap {
   venues: number;
   /** Different songs. */
   songs: number;
+  /** Songs that are only a guess, never confirmed at any show. */
+  estimatedSongs: number;
   /** Songs heard on more than one night, most first. */
   repeats: Tally[];
   /** Artists seen on more than one night, most first. */
@@ -70,17 +75,21 @@ export function recapOf(nights: Night[], shows: LoadedShows): Recap {
   for (const night of nights) {
     // Counted once a night, so a reprise or a second set doesn't look like a second show.
     const tonight = new Set<string>();
-    const count = (tallies: Map<string, Tally>, key: string, name: string, detail: string) => {
+    const count = (tallies: Map<string, Tally>, key: string, name: string, detail: string, guess = false) => {
       if (tonight.has(key)) return;
       tonight.add(key);
       const tally = tallies.get(key);
-      if (tally) tally.count++;
-      else tallies.set(key, { key, name, detail, count: 1 });
+      if (tally) {
+        tally.count++;
+        tally.estimated += Number(guess);
+      } else tallies.set(key, { key, name, detail, count: 1, estimated: Number(guess) });
     };
     for (const show of showsOf(night, shows)) {
       venues.add(show.venue.id);
       count(artists, `artist:${show.artist.mbid}`, show.artist.name, '');
-      for (const song of performedSongs(show)) count(songs, song.key, song.title, song.coverOf ?? song.performer);
+      for (const song of performedSongs(show)) {
+        count(songs, song.key, song.title, song.coverOf ?? song.performer, song.estimated);
+      }
     }
   }
 
@@ -91,6 +100,7 @@ export function recapOf(nights: Night[], shows: LoadedShows): Recap {
     artists: artists.size,
     venues: venues.size,
     songs: songs.size,
+    estimatedSongs: [...songs.values()].filter(({ count, estimated }) => count === estimated).length,
     repeats: repeated(songs),
     repeatArtists: repeated(artists),
   };

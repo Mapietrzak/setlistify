@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Page } from '../../app/Layout';
 import { formatDate, placeName } from '../../lib/format';
-import { getShow } from '../../lib/setlistfm/client';
 import type { Show } from '../../lib/setlistfm/parse';
+import { loadShow } from '../../lib/tracker/filled';
 import { performedSongs } from '../../lib/tracker/year';
 import { useAsync } from '../../lib/useAsync';
 import { LoadError, Loading } from '../shows/Status';
@@ -16,7 +16,7 @@ export function PlaylistPage() {
   const { id = '' } = useParams();
   const [query] = useSearchParams();
   const ids = [id, ...(query.get('with')?.split(',') ?? [])].filter(Boolean);
-  const { data: shows, error, retry } = useAsync(ids.join(), () => Promise.all(ids.map(getShow)));
+  const { data: shows, error, retry } = useAsync(ids.join(), () => Promise.all(ids.map(loadShow)));
 
   return (
     <Page title="Make a playlist">
@@ -68,7 +68,9 @@ function ShowPlaylist({ shows }: { shows: Show[] }) {
 }
 
 function describeShow(show: Show, date: string): string {
-  const credit = ` Setlist from setlist.fm: ${show.url}`;
+  const credit = show.filled
+    ? ` Songs filled in from memory and nearby shows. Show details from setlist.fm: ${show.url}`
+    : ` Setlist from setlist.fm: ${show.url}`;
   const about = `${show.artist.name} live at ${[show.venue.name, placeName(show.venue)].filter(Boolean).join(', ')}, ${date}.`;
   return about.slice(0, Math.max(0, MAX_DESCRIPTION - credit.length)) + credit;
 }

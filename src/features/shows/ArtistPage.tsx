@@ -95,7 +95,7 @@ function ShowList({ mbid, filters }: { mbid: string; filters: ShowFilters }) {
     <>
       {shows.length === 0 && (
         <p className="mt-10 text-lg text-ink-muted">
-          {nextPage ? 'No setlists in the latest shows. Older ones may have them.' : 'No shows with a setlist found.'}
+          {nextPage ? 'Only upcoming shows so far. Load more for past ones.' : 'No past shows found.'}
         </p>
       )}
       <ul className="mt-10 space-y-4">

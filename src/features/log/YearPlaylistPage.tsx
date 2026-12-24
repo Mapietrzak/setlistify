@@ -61,7 +61,13 @@ function YearReview({ year, nights, shows }: { year: string; nights: Night[]; sh
         return (
           <SaveForm
             name={`${year} setlists`}
-            description={`Every song I heard live in ${year}. Setlists from setlist.fm.`}
+            description={[
+              `Every song I heard live in ${year}.`,
+              [...shows.values()].some((show) => show.filled) && 'Some setlists are estimated from nearby shows.',
+              'Setlists from setlist.fm.',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             cover={{ title: `${year} setlists`, lines: ['Every song I heard live'] }}
             existing={before}
             uris={uris}

@@ -50,6 +50,16 @@ describe('recapOf', () => {
   });
 });
 
+it('tells guesses apart from confirmed songs', () => {
+  const guessed = show('2', '2026-02-01', 'Queen', [
+    { ...song('Two'), estimated: true },
+    { ...song('Four'), estimated: true },
+  ]);
+  const recap = recapOf(nights, new Map(loaded).set('2', guessed));
+  expect(recap).toMatchObject({ songs: 4, estimatedSongs: 1 });
+  expect(recap.repeats).toMatchObject([{ name: 'Two', count: 2, estimated: 1 }]);
+});
+
 describe('groupIntoNights', () => {
   it('joins acts from the same day and venue under the longest set', () => {
     expect(groupIntoNights([shows[1]!, shows[2]!, shows[0]!])).toEqual(nights);

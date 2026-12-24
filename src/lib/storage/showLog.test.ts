@@ -58,6 +58,21 @@ describe('show log', () => {
     expect(log.getLog().playlists['2026']!.songs).toEqual({ one: 'old' });
   });
 
+  it('keeps filled-in songs, also through a backup, and removes an added act from its night', () => {
+    const artist = { mbid: 'm', name: 'Opener', disambiguation: '' };
+    const songs = [{ title: 'One', coverOf: null, sure: false }];
+    log.saveNights([night('a', '2026-01-01', ['own-a-m', 'x'])]);
+    log.saveFilledSet('own-a-m', { songs, act: { nightId: 'a', artist } });
+    const backup = log.exportLog();
+    localStorage.removeItem('setlistify:shows');
+    log.reloadLog();
+    log.importLog(backup);
+    expect(log.getLog().sets['own-a-m']).toEqual({ songs, act: { nightId: 'a', artist } });
+
+    log.removeFilledSet('own-a-m');
+    expect(log.getLog()).toMatchObject({ sets: {}, nights: [{ others: ['x'] }] });
+  });
+
   it('rejects other files and drops unsafe playlist links', () => {
     expect(() => log.importLog('{}')).toThrow("isn't a Setlistify show log");
     const bad = {
@@ -67,6 +82,6 @@ describe('show log', () => {
       playlists: { 2026: { id: 'p', url: 'javascript:x' } },
     };
     expect(log.importLog(JSON.stringify(bad))).toBe(0);
-    expect(log.getLog()).toEqual({ nights: [], playlists: {} });
+    expect(log.getLog()).toEqual({ nights: [], playlists: {}, sets: {} });
   });
 });

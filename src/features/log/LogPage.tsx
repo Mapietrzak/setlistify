@@ -107,6 +107,11 @@ function RecapPanel({ title, recap }: { title: string; recap: Recap }) {
           </div>
         ))}
       </dl>
+      {recap.estimatedSongs > 0 && (
+        <p className="mt-3 text-ink-muted">
+          {recap.estimatedSongs} of those songs {recap.estimatedSongs === 1 ? 'is' : 'are'} estimated from nearby shows.
+        </p>
+      )}
       <div className="mt-6 grid gap-8 sm:grid-cols-2">
         <TallyList title="Heard most" verb="heard" tallies={recap.repeats} />
         <TallyList title="Seen most" verb="seen" tallies={recap.repeatArtists} />
@@ -121,13 +126,13 @@ function TallyList({ title, verb, tallies }: { title: string; verb: string; tall
     <div>
       <h3 className="font-display text-xl font-semibold">{title}</h3>
       <ol className="mt-2 max-h-72 space-y-2 overflow-y-auto">
-        {tallies.map(({ key, name, detail, count }) => (
+        {tallies.map(({ key, name, detail, count, estimated }) => (
           <li key={key} className="flex items-baseline justify-between gap-4">
             <span className="min-w-0 wrap-break-word">
               {name} {detail && <span className="text-sm text-ink-muted">{detail}</span>}
             </span>
             <span className="shrink-0 text-sm text-ink-muted">
-              {verb} {count} times
+              {verb} {count} times{estimated > 0 && ` (${estimated} estimated)`}
             </span>
           </li>
         ))}
@@ -182,6 +187,9 @@ function NightItem({ night, shows, error }: { night: Night; shows: LoadedShows; 
   const show = shows.get(night.id);
   const others = night.others.flatMap((id) => shows.get(id)?.artist.name ?? []);
   const date = formatDate(night.date);
+  const acts = [night.id, ...night.others].flatMap((id) => shows.get(id) ?? []);
+  const empty = acts.filter((act) => act.songCount === 0).map((act) => act.artist.name);
+  const updated = acts.filter((act) => act.hasOfficial).map((act) => act.artist.name);
   return (
     <li>
       {show ? (
@@ -191,7 +199,17 @@ function NightItem({ night, shows, error }: { night: Night; shows: LoadedShows; 
           {date}: {error ?? 'loading…'}
         </p>
       )}
-      <div className="mt-1 text-right text-sm">
+      <div className="mt-1 flex flex-wrap justify-end gap-x-6 gap-y-1 text-sm">
+        {empty.length > 0 && (
+          <Link to={`/show/${night.id}`} className="mr-auto text-accent underline underline-offset-3 hover:text-ink">
+            Fill in the songs for {empty.join(', ')}
+          </Link>
+        )}
+        {updated.length > 0 && (
+          <Link to={`/show/${night.id}`} className="mr-auto text-success underline underline-offset-3 hover:text-ink">
+            setlist.fm now has the songs for {updated.join(', ')}
+          </Link>
+        )}
         <TextButton
           aria-label={`Remove ${show?.artist.name ?? 'the show'} on ${date}`}
           onClick={() => {

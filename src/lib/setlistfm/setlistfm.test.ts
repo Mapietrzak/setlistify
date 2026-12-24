@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../../test/fakeStorage';
 import { reloadSettings, updateSettings } from '../storage/settings';
-import { getOtherPerformers, getShows, searchArtists } from './client';
+import { getNearbyShows, getOtherPerformers, getShows, searchArtists } from './client';
 import type { RawSetlist } from './parse';
 import { parseSetlist } from './parse';
 import { requestSetlistfm } from './request';
@@ -66,17 +66,17 @@ describe('parseSetlist', () => {
 });
 
 describe('getShows', () => {
-  it('skips future and empty shows, looking further when a page has none', async () => {
+  it('skips future shows, looking further when a page has nothing else', async () => {
     fetchMock
-      .mockResolvedValueOnce(page([raw({ eventDate: '01-01-2999' }), raw({ sets: { set: [] } })], 45))
-      .mockResolvedValueOnce(page([raw({ id: 'good' })], 45));
+      .mockResolvedValueOnce(page([raw({ eventDate: '01-01-2999' })], 45))
+      .mockResolvedValueOnce(page([raw({ id: 'good' }), raw({ id: 'empty', sets: { set: [] } })], 45));
     const result = await getShows(newArtist(), { year: '', city: '' });
-    expect(result.shows.map((show) => show.id)).toEqual(['good']);
+    expect(result.shows.map((show) => show.id)).toEqual(['good', 'empty']);
     expect(result.nextPage).toBe(3);
   });
 
-  it('stops after a few empty pages but can continue', async () => {
-    fetchMock.mockImplementation(async () => page([raw({ sets: { set: [] } })], 1000));
+  it('stops after a few pages of future shows but can continue', async () => {
+    fetchMock.mockImplementation(async () => page([raw({ eventDate: '01-01-2999' })], 1000));
     expect(await getShows(newArtist(), { year: '', city: '' })).toEqual({ shows: [], nextPage: 4 });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
@@ -87,20 +87,41 @@ describe('getShows', () => {
   });
 });
 
-it('lists other performers without the main act or empty setlists', async () => {
+it('lists other performers without the main act, even with no songs', async () => {
   const venue = { id: newArtist(), name: 'Venue' };
   fetchMock.mockResolvedValue(
     page(
       [
         raw({ venue }),
         raw({ venue, id: 'opener', artist: { mbid: 'opener', name: 'Opener' } }),
-        raw({ venue, artist: { mbid: 'empty', name: 'Empty' }, sets: { set: [] } }),
+        raw({ venue, id: 'empty', artist: { mbid: 'empty', name: 'Empty' }, sets: { set: [] } }),
       ],
       3,
     ),
   );
-  expect((await getOtherPerformers(parseSetlist(raw({ venue })))).map((show) => show.id)).toEqual(['opener']);
+  expect((await getOtherPerformers(parseSetlist(raw({ venue })))).map((show) => show.id)).toEqual(['opener', 'empty']);
   expect(String(fetchMock.mock.calls[0]![0])).toContain('date=19-10-2023');
+});
+
+describe('getNearbyShows', () => {
+  it('reads until there are enough shows from before the date', async () => {
+    const day = (number: number, month: string) =>
+      raw({ eventDate: `${String(number).padStart(2, '0')}-${month}-2023` });
+    fetchMock.mockResolvedValueOnce(page([day(1, '08'), day(1, '07')], 100)).mockResolvedValueOnce(
+      page(
+        Array.from({ length: 9 }, (_, index) => day(index + 1, '05')),
+        100,
+      ),
+    );
+    expect(await getNearbyShows(newArtist(), '2023-06-01')).toHaveLength(11);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks at last year for a show in January', async () => {
+    fetchMock.mockImplementation(async () => page([raw()], 1));
+    await getNearbyShows(newArtist(), '2023-01-05');
+    expect(fetchMock.mock.calls.map(([url]) => String(url).match(/year=(\d+)/)![1])).toEqual(['2023', '2022']);
+  });
 });
 
 it('reuses recent answers but not failures', async () => {
