@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Header } from '../../app/Layout';
+import { Page } from '../../app/Layout';
 import { buttonStyles } from '../../components/ui';
 import { errorMessage } from '../../lib/errors';
 import { finishLogin } from '../../lib/spotify/auth';
@@ -30,23 +30,17 @@ export function SpotifyCallback() {
   }, [navigate]);
 
   return (
-    <>
-      <Header />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-        <h1 className="font-display text-5xl font-bold uppercase">
-          {error ? "Spotify didn't connect" : 'Connecting Spotify…'}
-        </h1>
-        {error && (
-          <>
-            <p role="alert" className="mt-4 mb-8 max-w-xl text-lg text-ink-muted">
-              {error}
-            </p>
-            <Link to="/setup" replace className={buttonStyles.primary}>
-              Back to setup
-            </Link>
-          </>
-        )}
-      </main>
-    </>
+    <Page title={error ? "Spotify didn't connect" : 'Connecting Spotify…'}>
+      {error && (
+        <>
+          <p role="alert" className="mt-4 mb-8 max-w-xl text-lg text-ink-muted">
+            {error}
+          </p>
+          <Link to="/setup" replace className={buttonStyles.primary}>
+            Back to setup
+          </Link>
+        </>
+      )}
+    </Page>
   );
 }

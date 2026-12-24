@@ -1,0 +1,96 @@
+/** The parts of setlist.fm's responses the app uses. */
+export interface RawSetlist {
+  id: string;
+  url: string;
+  /** dd-MM-yyyy */
+  eventDate: string;
+  artist: RawArtist;
+  venue: { id: string; name: string; city?: { name?: string; country?: { name?: string } } };
+  tour?: { name?: string };
+  sets?: { set?: { name?: string; encore?: number; song?: RawSong[] }[] };
+}
+
+export interface RawArtist {
+  mbid: string;
+  name: string;
+  disambiguation?: string;
+}
+
+interface RawSong {
+  name?: string;
+  tape?: boolean;
+  cover?: { name: string };
+}
+
+export interface Artist {
+  mbid: string;
+  name: string;
+  disambiguation: string;
+}
+
+export interface Song {
+  title: string;
+  /** The original artist, when this is a cover. */
+  coverOf: string | null;
+  /** Intro or walk-on music played from a recording, not performed. */
+  tape: boolean;
+}
+
+export interface SongSet {
+  name: string;
+  /** 1 for the first encore, 2 for the second. 0 for the main set. */
+  encore: number;
+  songs: Song[];
+}
+
+export interface Show {
+  id: string;
+  url: string;
+  /** yyyy-MM-dd */
+  date: string;
+  artist: Artist;
+  venue: { id: string; name: string; city: string; country: string };
+  tour: string;
+  sets: SongSet[];
+  /** Performed songs, without tapes. */
+  songCount: number;
+}
+
+export function parseArtist(raw: RawArtist): Artist {
+  return { mbid: raw.mbid, name: raw.name, disambiguation: raw.disambiguation ?? '' };
+}
+
+export function parseSetlist(raw: RawSetlist): Show {
+  const sets = (raw.sets?.set ?? [])
+    .map((set) => ({
+      name: set.name?.trim().replace(/:$/, '') ?? '',
+      encore: set.encore ?? 0,
+      // Songs without a name are ones nobody could identify.
+      songs: (set.song ?? []).flatMap((song) => {
+        const title = song.name?.trim();
+        return title ? [{ title, coverOf: song.cover?.name ?? null, tape: Boolean(song.tape) }] : [];
+      }),
+    }))
+    .filter((set) => set.songs.length > 0);
+
+  return {
+    id: raw.id,
+    url: raw.url,
+    date: flipDate(raw.eventDate),
+    artist: parseArtist(raw.artist),
+    venue: {
+      id: raw.venue.id,
+      name: raw.venue.name,
+      city: raw.venue.city?.name ?? '',
+      country: raw.venue.city?.country?.name ?? '',
+    },
+    tour: raw.tour?.name ?? '',
+    sets,
+    songCount: sets.flatMap((set) => set.songs).filter((song) => !song.tape).length,
+  };
+}
+
+/** Swap between setlist.fm's dd-MM-yyyy and yyyy-MM-dd. */
+export function flipDate(date: string): string {
+  return date.split('-').reverse().join('-');
+}

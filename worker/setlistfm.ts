@@ -43,8 +43,7 @@ export async function handleSetlistfm(request: Request, deps: RelayDeps): Promis
   url.searchParams.sort();
   const target = `${UPSTREAM}${path}${url.search}`;
   // "no-cache" lets the setup wizard test a key for real. Users' own pages are never shared.
-  const useCache =
-    !path.startsWith('/user/') && !/no-cache|no-store/i.test(request.headers.get('cache-control') ?? '');
+  const useCache = !path.startsWith('/user/') && !/no-cache|no-store/i.test(request.headers.get('cache-control') ?? '');
 
   if (useCache) {
     const hit = await deps.cache.match(target);

@@ -59,6 +59,14 @@
   background-image:
     repeating-linear-gradient(90deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 128px),
     radial-gradient(ellipse 40% 65% at 78% -8%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
-    radial-gradient(ellipse 38% 60% at 102% 70%, color-mix(in srgb, var(--glow-magenta) 22%, transparent), transparent 70%),
-    radial-gradient(ellipse 47% 47% at 10% 115%, color-mix(in srgb, var(--glow-violet) 20%, transparent), transparent 70%);
+    radial-gradient(
+      ellipse 38% 60% at 102% 70%,
+      color-mix(in srgb, var(--glow-magenta) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 47% 47% at 10% 115%,
+      color-mix(in srgb, var(--glow-violet) 20%, transparent),
+      transparent 70%
+    );
 }

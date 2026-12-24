@@ -46,13 +46,14 @@ export async function startLogin(clientId: string): Promise<string> {
 
 /** Finish the login using the query string Spotify sent back. */
 export async function finishLogin(query: URLSearchParams): Promise<void> {
-  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as
-    | { verifier: string; state: string }
-    | null;
+  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as {
+    verifier: string;
+    state: string;
+  } | null;
   sessionStorage.removeItem(PENDING_KEY);
 
   if (!pending || query.get('state') !== pending.state) {
-    throw new UserError("This login link is out of date. Go back to setup and connect Spotify again.");
+    throw new UserError('This login link is out of date. Go back to setup and connect Spotify again.');
   }
   const error = query.get('error');
   if (error === 'access_denied') {

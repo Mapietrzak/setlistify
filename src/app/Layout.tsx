@@ -1,4 +1,5 @@
-import { Link, Outlet } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, NavLink, Outlet } from 'react-router';
 
 export function Layout() {
   return (
@@ -15,12 +16,31 @@ export function Layout() {
   );
 }
 
-export function Header() {
+/** Header and main area shared by every page except the home page. */
+export function Page({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <header className="mx-auto w-full max-w-3xl px-6 pt-8">
-      <Link to="/" className="font-display text-2xl font-bold tracking-wide uppercase">
-        Setlistify
-      </Link>
-    </header>
+    <>
+      <header className="mx-auto flex w-full max-w-3xl flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-6 pt-8">
+        <Link to="/" className="font-display text-2xl font-bold tracking-wide uppercase">
+          Setlistify
+        </Link>
+        <nav className="flex gap-6">
+          <HeaderLink to="/shows">Find a show</HeaderLink>
+          <HeaderLink to="/setup">Setup</HeaderLink>
+        </nav>
+      </header>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
+        {title && <h1 className="font-display text-5xl font-bold text-balance uppercase sm:text-6xl">{title}</h1>}
+        {children}
+      </main>
+    </>
+  );
+}
+
+function HeaderLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <NavLink to={to} className="text-ink-muted hover:text-ink aria-[current=page]:text-accent">
+      {children}
+    </NavLink>
   );
 }

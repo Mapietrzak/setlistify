@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Header } from '../../app/Layout';
-import { Button, ExternalLink, TextField } from '../../components/ui';
+import { Link } from 'react-router';
+import { Page } from '../../app/Layout';
+import { Button, buttonStyles, ExternalLink, TextField } from '../../components/ui';
 import { errorMessage } from '../../lib/errors';
 import { testSetlistfmKey } from '../../lib/setlistfm/testKey';
 import { isClientId, redirectUri, startLogin } from '../../lib/spotify/auth';
@@ -14,36 +15,45 @@ export function SetupPage() {
   const ready = Boolean(settings.spotify && settings.setlistfmKey);
 
   return (
-    <>
-      <Header />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-        <h1 className="font-display text-5xl font-bold uppercase sm:text-6xl">
-          {ready ? "You're set up" : 'Set up your keys'}
-        </h1>
-        <p className="mt-4 max-w-xl text-lg text-ink-muted">
-          {ready
-            ? 'Spotify and setlist.fm are both connected.'
-            : 'You only do this once. Setlistify uses your own free keys, so you need a Spotify Premium account and a setlist.fm account.'}
-        </p>
-        <ol className="mt-10 space-y-6">
-          <Step number={1} title="Create a Spotify app" done={Boolean(settings.spotify)}>
-            <CreateSpotifyApp />
-          </Step>
-          <Step number={2} title="Connect Spotify" done={Boolean(settings.spotify)}>
-            {/* Remount when the saved ID changes, such as after an import. */}
-            <ConnectSpotify key={settings.spotifyClientId} />
-          </Step>
-          <Step number={3} title="Add your setlist.fm key" done={Boolean(settings.setlistfmKey)}>
-            <AddSetlistfmKey key={settings.setlistfmKey} />
-          </Step>
-        </ol>
-        <SavedKeys />
-      </main>
-    </>
+    <Page title={ready ? "You're set up" : 'Set up your keys'}>
+      <p className="mt-4 max-w-xl text-lg text-ink-muted">
+        {ready
+          ? 'Spotify and setlist.fm are both connected.'
+          : 'You only do this once. Setlistify uses your own free keys, so you need a Spotify Premium account and a setlist.fm account.'}
+      </p>
+      {ready && (
+        <Link to="/shows" className={`mt-6 ${buttonStyles.primary}`}>
+          Find a show
+        </Link>
+      )}
+      <ol className="mt-10 space-y-6">
+        <Step number={1} title="Create a Spotify app" done={Boolean(settings.spotify)}>
+          <CreateSpotifyApp />
+        </Step>
+        <Step number={2} title="Connect Spotify" done={Boolean(settings.spotify)}>
+          {/* Remount when the saved ID changes, such as after an import. */}
+          <ConnectSpotify key={settings.spotifyClientId} />
+        </Step>
+        <Step number={3} title="Add your setlist.fm key" done={Boolean(settings.setlistfmKey)}>
+          <AddSetlistfmKey key={settings.setlistfmKey} />
+        </Step>
+      </ol>
+      <SavedKeys />
+    </Page>
   );
 }
 
-function Step({ number, title, done, children }: { number: number; title: string; done: boolean; children: ReactNode }) {
+function Step({
+  number,
+  title,
+  done,
+  children,
+}: {
+  number: number;
+  title: string;
+  done: boolean;
+  children: ReactNode;
+}) {
   return (
     <li className="rounded-xl border border-line bg-stage/70 p-6 sm:p-8">
       <h2 className="flex items-baseline gap-3 font-display text-3xl font-semibold">
@@ -74,8 +84,8 @@ function CreateSpotifyApp() {
   return (
     <ol className="list-decimal space-y-3 pl-5 marker:text-ink-muted">
       <li>
-        Open the <ExternalLink href="https://developer.spotify.com/dashboard/create">Spotify dashboard</ExternalLink> and
-        log in.
+        Open the <ExternalLink href="https://developer.spotify.com/dashboard/create">Spotify dashboard</ExternalLink>{' '}
+        and log in.
       </li>
       <li>Give the app any name and description.</li>
       <li>
@@ -129,8 +139,8 @@ function ConnectSpotify() {
         </p>
       )}
       <p className="text-ink-muted">
-        Copy the <strong>Client ID</strong> from your app's settings. You don't need the client secret, so never paste it
-        here.
+        Copy the <strong>Client ID</strong> from your app's settings. You don't need the client secret, so never paste
+        it here.
       </p>
       <TextField
         label="Spotify client ID"
@@ -189,8 +199,9 @@ function AddSetlistfmKey() {
     >
       {setlistfmKey && <p>Your key is saved.</p>}
       <p className="text-ink-muted">
-        Log in to setlist.fm, <ExternalLink href="https://www.setlist.fm/settings/apps">apply for an API key</ExternalLink>
-        , then paste it here. It's free for non-commercial use.
+        Log in to setlist.fm,{' '}
+        <ExternalLink href="https://www.setlist.fm/settings/apps">apply for an API key</ExternalLink>, then paste it
+        here. It's free for non-commercial use.
       </p>
       <TextField
         label="setlist.fm API key"
@@ -205,8 +216,8 @@ function AddSetlistfmKey() {
         {busy ? 'Testing…' : 'Test and save'}
       </Button>
       <p className="text-sm text-ink-muted">
-        setlist.fm doesn't accept requests from browsers, so your key passes through our server with each lookup. It isn't
-        stored or logged there.
+        setlist.fm doesn't accept requests from browsers, so your key passes through our server with each lookup. It
+        isn't stored or logged there.
       </p>
     </form>
   );

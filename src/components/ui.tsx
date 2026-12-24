@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { useId } from 'react';
 
-const BUTTON = 'inline-flex cursor-pointer items-center justify-center rounded-lg px-5 py-2.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON =
+  'inline-flex cursor-pointer items-center justify-center rounded-lg px-5 py-2.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
 export const buttonStyles = {
   primary: `${BUTTON} bg-accent text-stage hover:bg-accent/85`,
@@ -12,8 +13,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof buttonStyles;
 }
 
-export function Button({ variant = 'primary', type = 'button', ...props }: ButtonProps) {
-  return <button type={type} className={buttonStyles[variant]} {...props} />;
+export function Button({ variant = 'primary', type = 'button', className = '', ...props }: ButtonProps) {
+  return <button type={type} className={`${buttonStyles[variant]} ${className}`} {...props} />;
 }
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {

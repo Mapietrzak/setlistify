@@ -52,9 +52,9 @@ describe('Spotify login', () => {
 
   it('explains a cancelled login and a blocked account', async () => {
     const cancelled = await begin();
-    await expect(
-      finishLogin(new URLSearchParams({ error: 'access_denied', state: cancelled.state })),
-    ).rejects.toThrow('cancelled');
+    await expect(finishLogin(new URLSearchParams({ error: 'access_denied', state: cancelled.state }))).rejects.toThrow(
+      'cancelled',
+    );
 
     const blocked = await begin();
     fetchMock
