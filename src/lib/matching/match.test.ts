@@ -4,7 +4,7 @@ import { matchSong, matchSongs, normalize, scoreTrack } from './match';
 
 function track(title: string, artist = 'Queen', album = 'Album'): Track {
   const id = `${title}|${artist}|${album}`;
-  return { id, uri: `spotify:track:${id}`, url: '', title, artists: [artist], album, image: null };
+  return { id, uri: `spotify:track:${id}`, url: '', title, artists: [artist], artistIds: [artist], album, image: null };
 }
 const song = (title: string, coverOf: string | null = null) => ({ title, performer: 'Queen', coverOf });
 

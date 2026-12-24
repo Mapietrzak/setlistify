@@ -6,6 +6,8 @@ const MAX_ATTEMPTS = 4;
 const MAX_WAIT_SECONDS = 30;
 /** Spotify's most per search. */
 const SEARCH_LIMIT = 10;
+/** Spotify's most per request for an artist's albums. */
+const RELEASE_LIMIT = 10;
 /** Spotify's most per request. */
 const TRACKS_PER_REQUEST = 100;
 
@@ -15,6 +17,8 @@ export interface Track {
   url: string;
   title: string;
   artists: string[];
+  /** In the same order as `artists`. */
+  artistIds: string[];
   album: string;
   image: string | null;
 }
@@ -24,7 +28,7 @@ interface RawTrack {
   uri: string;
   name: string;
   external_urls?: { spotify?: string };
-  artists: { name: string }[];
+  artists: { id: string; name: string }[];
   album?: { name?: string; images?: { url: string; width: number | null }[] };
 }
 
@@ -46,6 +50,29 @@ export function searchTracks(query: string): Promise<Track[]> {
   searches.set(query, result);
   result.catch(() => searches.delete(query));
   return result;
+}
+
+export interface Release {
+  id: string;
+  name: string;
+  /** yyyy-MM-dd, or only the year or month for some old ones. */
+  date: string;
+  type: 'album' | 'single';
+}
+
+/** An artist's newest albums or singles. */
+export async function getReleases(artistId: string, type: Release['type']): Promise<Release[]> {
+  const params = new URLSearchParams({ include_groups: type, limit: String(RELEASE_LIMIT) });
+  const response = await call(`/artists/${encodeURIComponent(artistId)}/albums?${params}`);
+  const data = (await response.json()) as { items: { id: string; name: string; release_date: string }[] };
+  return data.items.map(({ id, name, release_date }) => ({ id, name, date: release_date, type }));
+}
+
+/** The songs on an album or single, up to the first 50. */
+export async function getReleaseSongs(id: string): Promise<{ title: string; artistIds: string[] }[]> {
+  const response = await call(`/albums/${encodeURIComponent(id)}`);
+  const data = (await response.json()) as { tracks: { items: Pick<RawTrack, 'name' | 'artists'>[] } };
+  return data.tracks.items.map(({ name, artists }) => ({ title: name, artistIds: artists.map((artist) => artist.id) }));
 }
 
 export async function createPlaylist(details: {
@@ -94,12 +121,16 @@ function parseTrack(raw: RawTrack): Track {
     url: raw.external_urls?.spotify ?? `https://open.spotify.com/track/${raw.id}`,
     title: raw.name,
     artists: raw.artists.map((artist) => artist.name),
+    artistIds: raw.artists.map((artist) => artist.id),
     album: raw.album?.name ?? '',
     image,
   };
 }
 
-async function call(path: string, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<Response> {
+async function call(
+  path: string,
+  init: RequestInit & { headers?: Record<string, string> } = {},
+): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     const token = await getAccessToken();
     let response: Response;

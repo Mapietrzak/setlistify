@@ -1,3 +1,4 @@
+import { normalize } from '../matching/match';
 import type { Show } from '../setlistfm/parse';
 import { performedSongs } from './year';
 
@@ -22,6 +23,15 @@ export interface Estimate {
   basis: Show[];
   /** In the order they're usually played. */
   songs: EstimatedSong[];
+}
+
+export interface Forecast extends Estimate {
+  /** Songs from the shows before this tour, for when the tour has only just started. */
+  earlier: EstimatedSong[];
+  /** The tour everything in `basis` is from, when it has only just started. */
+  justStarted: string | null;
+  /** A tour that has started or is coming, but isn't what `basis` is from. */
+  unknownTour: string | null;
 }
 
 /** Guess an unknown setlist from the same artist's nearest shows. */
@@ -63,8 +73,42 @@ export function estimateSetlist(target: { id: string; date: string; tour: string
   };
 }
 
-/** Guess what an artist will play next from their latest shows, given newest first. */
-export function forecastSetlist(shows: Show[]): Estimate {
-  const [latest] = shows;
-  return latest ? estimateSetlist({ id: '', date: latest.date, tour: latest.tour }, shows) : { basis: [], songs: [] };
+/**
+ * Guess what an artist will play next from their latest shows, given newest first.
+ * `tour` is the one the user's show is part of, if known.
+ */
+export function forecastSetlist(shows: Show[], tour = ''): Forecast {
+  const ofTour = shows.filter((show) => sameTour(show.tour, tour));
+  const latest = ofTour[0] ?? shows[0];
+  if (!latest) return { basis: [], songs: [], earlier: [], justStarted: null, unknownTour: null };
+
+  const estimate = estimateSetlist({ id: '', date: latest.date, tour: latest.tour }, shows);
+  const current = estimate.basis.filter((show) => sameTour(show.tour, latest.tour));
+  const others = estimate.basis.length - current.length;
+  if (current.length > 0 && others > 0) {
+    // Too few shows to outvote the last tour, but they say far more about the next one.
+    const { basis, songs } = estimateSetlist({ id: '', date: latest.date, tour: '' }, current);
+    const played = new Set(songs.map(({ key }) => key));
+    return {
+      basis,
+      songs,
+      earlier: estimate.songs.filter(({ key }) => !played.has(key)),
+      justStarted: latest.tour,
+      unknownTour: null,
+    };
+  }
+
+  // Tags are added by fans, so a missing one says nothing.
+  const expected = tour || latest.tour;
+  const from = estimate.basis.at(-1)?.tour;
+  return {
+    ...estimate,
+    earlier: [],
+    justStarted: null,
+    unknownTour: expected && from && !sameTour(expected, from) ? expected : null,
+  };
+}
+
+function sameTour(a: string, b: string): boolean {
+  return a !== '' && normalize(a) === normalize(b);
 }

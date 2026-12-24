@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react';
+import { countLabel } from '../lib/format';
 import { songKey } from '../lib/tracker/year';
 import { Button, TextField } from './ui';
 
@@ -11,6 +12,8 @@ export interface SongRow {
   ticked: boolean;
   /** How many of the shows it's based on had it, or 0 for songs the user added. */
   playedAt: number;
+  /** Shown in place of how often it was played. */
+  note?: string;
 }
 
 interface SongChecklistProps {
@@ -37,7 +40,7 @@ export function SongChecklist({ rows, showCount, onToggle }: SongChecklistProps)
               {row.title} {row.coverOf && <span className="text-sm text-ink-muted">by {row.coverOf}</span>}
             </span>
             <span className="shrink-0 text-sm text-ink-muted">
-              {row.playedAt > 0 ? `${row.playedAt} of ${showCount} shows` : 'added by you'}
+              {row.note ?? (row.playedAt > 0 ? `${row.playedAt} of ${countLabel(showCount, 'show')}` : 'added by you')}
             </span>
           </label>
         </li>

@@ -50,7 +50,47 @@ describe('estimateSetlist', () => {
   it('forecasts from the latest shows, however long ago they were', () => {
     const shows = ['2020-03-03', '2020-03-02', '2020-03-01'].map((date) => show(date, ['A', 'B']));
     expect(forecastSetlist(shows).songs).toHaveLength(2);
-    expect(forecastSetlist([])).toEqual({ basis: [], songs: [] });
+    expect(forecastSetlist([]).songs).toEqual([]);
+  });
+
+  const lastTour = ['2026-09-05', '2026-09-04', '2026-09-03', '2026-09-02'].map((date) =>
+    show(date, ['A', 'B', 'C', 'D'], 'Old Tour'),
+  );
+
+  it('trusts a tour that has only just started over the last one', () => {
+    const opening = show('2026-10-01', ['New', 'A', 'B', 'Newer'], 'New Tour');
+    const forecast = forecastSetlist([opening, ...lastTour]);
+    expect(forecast.basis).toEqual([opening]);
+    expect(forecast.songs.map(({ title, likely }) => [title, likely])).toEqual([
+      ['New', true],
+      ['A', true],
+      ['B', true],
+      ['Newer', true],
+    ]);
+    expect(forecast.earlier.map(({ title }) => title)).toEqual(['C', 'D']);
+    expect(forecast).toMatchObject({ justStarted: 'New Tour', unknownTour: null });
+  });
+
+  it('says so when a tour has no full setlist yet', () => {
+    expect(forecastSetlist(lastTour, 'New Tour')).toMatchObject({ unknownTour: 'New Tour', earlier: [] });
+    const partial = forecastSetlist([show('2026-10-01', ['New'], 'New Tour'), ...lastTour]);
+    expect(partial.basis).toHaveLength(4);
+    expect(partial.unknownTour).toBe('New Tour');
+  });
+
+  it("uses the tour the user's show is on, not a one-off since", () => {
+    const forecast = forecastSetlist([show('2026-09-20', ['X', 'Y', 'Z'], 'Festivals'), ...lastTour], 'old tour');
+    expect(forecast.basis).toHaveLength(4);
+    expect(forecast).toMatchObject({ unknownTour: null, justStarted: null });
+  });
+
+  it('claims nothing when tours are not tagged', () => {
+    const untagged = lastTour.map((item) => ({ ...item, tour: '' }));
+    expect(forecastSetlist(untagged, 'New Tour').unknownTour).toBeNull();
+    expect(forecastSetlist([show('2026-10-01', ['New', 'A', 'B'], ''), ...lastTour])).toMatchObject({
+      justStarted: null,
+      unknownTour: null,
+    });
   });
 
   it('has nothing to say without nearby shows', () => {

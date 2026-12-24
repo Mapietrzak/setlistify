@@ -4,11 +4,12 @@ import { Page } from '../../app/Layout';
 import type { SongRow } from '../../components/SongChecklist';
 import { Button } from '../../components/ui';
 import { countLabel, formatDate } from '../../lib/format';
-import { getArtist, getOtherPerformers, getRecentShows, localIsoDate } from '../../lib/setlistfm/client';
+import { getArtist, getOtherPerformers, getRecentShows, getShow, localIsoDate } from '../../lib/setlistfm/client';
 import type { Artist, Show } from '../../lib/setlistfm/parse';
 import type { Plan } from '../../lib/storage/showLog';
 import { savePlan } from '../../lib/storage/showLog';
 import { useShowLog } from '../../lib/storage/useShowLog';
+import { forecastSetlist } from '../../lib/tracker/estimate';
 import { useAsync } from '../../lib/useAsync';
 import { RequireSpotify } from '../playlist/RequireSpotify';
 import type { ReviewGroup } from '../playlist/Review';
@@ -47,6 +48,7 @@ function Ready({ act }: { act: Act }) {
   const { artist, past, upcoming } = act;
   const [query, setQuery] = useSearchParams();
   const plan = useShowLog().plans.find((item) => item.artist.mbid === artist.mbid && item.date >= localIsoDate());
+  const tour = useTour(plan, upcoming);
   // Kept in the address like the acts on a show's page, and in the plan if there is one.
   const openers = query.get('with')?.split(',').filter(Boolean) ?? plan?.openers ?? [];
   const [songs, setSongs] = useState<Record<string, { artist: Artist; songs: SongRow[] }>>({});
@@ -94,7 +96,14 @@ function Ready({ act }: { act: Act }) {
 
         <section className="mt-10">
           <h2 className="font-display text-3xl font-semibold">What they'll probably play</h2>
-          <Forecast artist={artist} shows={past} onChange={(ticked) => report(artist, ticked)} />
+          {/* Start over if the show's tour turns out to need a different forecast. */}
+          <Forecast
+            key={forecastKey(past, tour)}
+            artist={artist}
+            shows={past}
+            tour={tour}
+            onChange={(ticked) => report(artist, ticked)}
+          />
         </section>
 
         {openers.map((id) => (
@@ -143,6 +152,22 @@ function Ready({ act }: { act: Act }) {
       </div>
     </>
   );
+}
+
+/** The tour the user's show is part of, if they've added it and setlist.fm knows. */
+function useTour(plan: Plan | undefined, upcoming: Show[]): string {
+  const listed = plan && !plan.id.startsWith('plan-') ? plan.id : '';
+  // Only an extra, so a failure is the same as not knowing.
+  const { data } = useAsync(listed, async () => {
+    if (!listed) return '';
+    return (upcoming.find((show) => show.id === listed) ?? (await getShow(listed))).tour;
+  });
+  return data ?? '';
+}
+
+function forecastKey(shows: Show[], tour: string): string {
+  const { basis, unknownTour } = forecastSetlist(shows, tour);
+  return [unknownTour, ...basis.map((show) => show.id)].join();
 }
 
 interface OpenerProps {

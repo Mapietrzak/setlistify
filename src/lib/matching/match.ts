@@ -25,7 +25,7 @@ const SURE = 80;
 /** Extra words Spotify adds to a title without it being a different recording. */
 const SAME_RECORDING =
   /\b(remaster(ed)?|mono|stereo|album version|single version|original version|deluxe|feat|ft|featuring|with|from)\b/i;
-const NOT_THE_ORIGINAL =
+export const NOT_THE_ORIGINAL =
   /\b(live|demo|remix|mix|acoustic|instrumental|karaoke|edit|session|sessions|rehearsal|outtake|unplugged)\b/i;
 
 /** Lowercase, without accents, punctuation or extra spaces. Letters and digits from any script are kept. */
@@ -46,7 +46,7 @@ export function normalizeArtist(name: string): string {
 }
 
 /** Split "Song - Live at Wembley" or "Song (feat. Someone)" into the song and the extra part. */
-function splitTitle(title: string): { base: string; extra: string } {
+export function splitTitle(title: string): { base: string; extra: string } {
   const at = title.search(/\s[-–—]\s|\s[([]/);
   return at > 0 ? { base: title.slice(0, at), extra: title.slice(at) } : { base: title, extra: '' };
 }
