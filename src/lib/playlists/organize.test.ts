@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { LibrarySong } from '../spotify/library';
-import { moveSong, splitSongs, withoutDuplicates } from './organize';
+import { mergeGroups, moveSong, splitSongs, withoutDuplicates } from './organize';
 
 const song = (title: string, artist: string, extra: Partial<LibrarySong> = {}): LibrarySong => ({
   uri: `${title}|${artist}|${extra.isrc ?? ''}${extra.released ?? ''}`,
   title,
   artists: [artist],
+  artistId: artist,
   isrc: null,
   released: '',
   addedAt: '',
@@ -63,6 +64,25 @@ describe('splitSongs', () => {
       ['Part 2', 'd'],
     ]);
     expect(splitSongs(songs, { method: 'size', amount: 0 })).toHaveLength(4);
+  });
+
+  it('groups by genre, keeping rare and unknown ones apart', () => {
+    const genres = new Map([
+      ['Queen', 'Rock'],
+      ['Wisp', 'Indie'],
+      ['Björk', null],
+    ]);
+    expect(summary(splitSongs(songs, { method: 'genre', amount: 2, genres }))).toEqual([
+      ['Rock', 'ac'],
+      ['Everything else', 'b'],
+      ['Unknown genre', 'd'],
+    ]);
+  });
+
+  it('merges two groups', () => {
+    const groups = splitSongs(songs, { method: 'size', amount: 2 });
+    expect(summary(mergeGroups(groups, 'part-2', 'part-1'))).toEqual([['Part 1', 'abcd']]);
+    expect(mergeGroups(groups, 'part-1', 'part-1')).toBe(groups);
   });
 
   it('moves one song without losing any', () => {

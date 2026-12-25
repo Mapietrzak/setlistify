@@ -21,7 +21,7 @@ it('reads every page of a playlist, counting what it has to leave out', async ()
   });
   const { songs, skipped } = await getPlaylistSongs('p');
   expect(songs).toHaveLength(104);
-  expect(songs.at(-1)).toMatchObject({ uri: 'old', artists: [], isrc: null });
+  expect(songs.at(-1)).toMatchObject({ uri: 'old', artists: [], artistId: null, isrc: null });
   expect(skipped).toBe(3);
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });

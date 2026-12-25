@@ -32,6 +32,8 @@ export interface LibrarySong {
   uri: string;
   title: string;
   artists: string[];
+  /** The main artist's. */
+  artistId: string | null;
   /** The same for every release of one recording. */
   isrc: string | null;
   /** When the album came out: yyyy-MM-dd, or only the year or month for some old ones. */
@@ -63,7 +65,7 @@ interface RawSong {
   type?: string;
   uri: string;
   name: string;
-  artists?: { name: string }[];
+  artists?: { id?: string | null; name: string }[];
   album?: { release_date?: string | null };
   external_ids?: { isrc?: string };
 }
@@ -109,6 +111,7 @@ export async function getPlaylistSongs(
         uri: raw.uri,
         title: raw.name,
         artists: (raw.artists ?? []).map(({ name }) => name),
+        artistId: raw.artists?.[0]?.id ?? null,
         isrc: raw.external_ids?.isrc ?? null,
         released: raw.album?.release_date ?? '',
         addedAt: entry.added_at ?? '',
