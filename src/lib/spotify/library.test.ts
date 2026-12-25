@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { getMyPlaylists, getPlaylistSongs } from './library';
+import { getMyPlaylists, getPlaylistSongs, LIKED_SONGS } from './library';
 
 vi.mock('./auth', () => ({ getAccessToken: async () => 'token' }));
 const fetchMock = vi.fn<typeof fetch>();
@@ -24,6 +24,23 @@ it('reads every page of a playlist, counting what it has to leave out', async ()
   expect(songs.at(-1)).toMatchObject({ uri: 'old', artists: [], isrc: null });
   expect(skipped).toBe(3);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('reads liked songs 50 at a time', async () => {
+  const entries = Array.from({ length: 60 }, (_, n) => ({ added_at: 'then', track: { uri: `u${n}`, name: 'Song' } }));
+  fetchMock.mockImplementation(async (url) => {
+    const { pathname, searchParams: query } = new URL(String(url));
+    expect(pathname).toBe('/v1/me/tracks');
+    const offset = Number(query.get('offset'));
+    return Response.json({ items: entries.slice(offset, offset + Number(query.get('limit'))), total: 60 });
+  });
+  const progress: number[][] = [];
+  const { songs } = await getPlaylistSongs(LIKED_SONGS.id, (...counts) => progress.push(counts));
+  expect(songs).toHaveLength(60);
+  expect(progress).toEqual([
+    [50, 60],
+    [60, 60],
+  ]);
 });
 
 it("lists playlists without Spotify's own", async () => {

@@ -12,6 +12,7 @@ const EXPIRY_MARGIN_MS = 60_000;
 const SCOPES = ['playlist-modify-private', 'playlist-modify-public', 'ugc-image-upload'];
 
 export const READ_PLAYLISTS = 'playlist-read-private';
+export const READ_LIKED_SONGS = 'user-library-read';
 
 interface TokenResponse {
   access_token: string;
@@ -30,19 +31,19 @@ export function isClientId(value: string): boolean {
 
 interface LoginOptions {
   /** Permission to ask for on top of the usual ones. */
-  extraScope?: string;
+  extraScopes?: string[];
   /** The page to come back to afterwards. */
   returnTo?: string;
 }
 
 /** Save the client ID and return the Spotify page to send the user to. */
 export async function startLogin(clientId: string, options: LoginOptions = {}): Promise<string> {
-  const { extraScope, returnTo = '/setup' } = options;
+  const { extraScopes = [], returnTo = '/setup' } = options;
   const verifier = randomString(48);
   const state = randomString(16);
   // A new login replaces the old one, so ask again for whatever that one had.
   const granted = getSettings().spotify?.scopes ?? [];
-  const scopes = new Set([...SCOPES, ...granted, ...(extraScope ? [extraScope] : [])]);
+  const scopes = new Set([...SCOPES, ...granted, ...extraScopes]);
   updateSettings({ spotifyClientId: clientId });
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo }));
 

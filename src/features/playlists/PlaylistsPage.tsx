@@ -4,13 +4,17 @@ import { Page } from '../../app/Layout';
 import { buttonStyles, TextField } from '../../components/ui';
 import { countLabel } from '../../lib/format';
 import { normalize } from '../../lib/matching/match';
-import { getMyPlaylists } from '../../lib/spotify/library';
+import { getMyPlaylists, LIKED_SONGS } from '../../lib/spotify/library';
 import { useAsync } from '../../lib/useAsync';
 import { LoadError, Loading } from '../shows/Status';
 
 /** Pick playlists to combine, or one to split. */
 export function PlaylistsPage() {
-  const { data: playlists, error, retry } = useAsync('playlists', getMyPlaylists);
+  const {
+    data: playlists,
+    error,
+    retry,
+  } = useAsync('playlists', async () => [LIKED_SONGS, ...(await getMyPlaylists())]);
   const [filter, setFilter] = useState('');
   /** In the order they were ticked, which is the order they're combined in. */
   const [picked, setPicked] = useState<string[]>([]);
@@ -24,13 +28,12 @@ export function PlaylistsPage() {
   return (
     <Page title="Playlists">
       <p className="mt-4 max-w-xl text-lg text-ink-muted">
-        Tick one playlist to split it, or several to combine them. Either way you get new playlists, and the originals
-        stay as they are.
+        Tick your liked songs or a playlist to split it, or several to combine them. Either way you get new playlists,
+        and the originals stay as they are.
       </p>
       {error && <LoadError message={error} onRetry={retry} />}
       {!playlists && !error && <Loading>Getting your playlists…</Loading>}
-      {playlists?.length === 0 && <p className="mt-8 text-lg">You don't have any playlists on Spotify yet.</p>}
-      {playlists && playlists.length > 0 && (
+      {playlists && (
         <>
           <div className="mt-8">
             <TextField
@@ -54,13 +57,20 @@ export function PlaylistsPage() {
                   {image ? (
                     <img src={image} alt="" loading="lazy" className="size-11 shrink-0 rounded-xs object-cover" />
                   ) : (
-                    <span className="size-11 shrink-0 rounded-xs bg-white/8" />
+                    <span
+                      aria-hidden
+                      className="flex size-11 shrink-0 items-center justify-center rounded-xs bg-white/8 text-xl text-accent"
+                    >
+                      {id === LIKED_SONGS.id && '♥'}
+                    </span>
                   )}
                   <span className="min-w-0 flex-1 wrap-break-word">
                     {name}
                     {owner && <span className="block text-sm text-ink-muted">by {owner}</span>}
                   </span>
-                  <span className="shrink-0 text-sm text-ink-muted">{countLabel(songCount, 'song')}</span>
+                  <span className="shrink-0 text-sm text-ink-muted">
+                    {songCount !== null && countLabel(songCount, 'song')}
+                  </span>
                 </label>
               </li>
             ))}

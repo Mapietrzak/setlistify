@@ -45,7 +45,7 @@ describe('Spotify login', () => {
 
   it('asks for extra permission on top of what was granted, and returns to the same page', async () => {
     updateSettings({ spotifyClientId: 'client', spotify: { ...expired, scopes: ['already-granted'] } });
-    const url = new URL(await startLogin('client', { extraScope: 'extra', returnTo: '/playlists' }));
+    const url = new URL(await startLogin('client', { extraScopes: ['extra'], returnTo: '/playlists' }));
     const asked = url.searchParams.get('scope')!;
     expect(asked.split(' ')).toEqual(expect.arrayContaining(['playlist-modify-private', 'already-granted', 'extra']));
     fetchMock

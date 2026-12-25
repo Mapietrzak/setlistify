@@ -31,12 +31,14 @@ interface SplitOptions {
   method: SplitMethod;
   /** For artists, how many songs one needs to get its own group. For size, how many songs go in each. */
   amount: number;
+  /** What adding a song is called here. */
+  addedWord?: 'Added' | 'Liked';
 }
 
 const OTHER = 'other';
 
 /** Sort songs into groups. Every song ends up in exactly one, in its original order. */
-export function splitSongs(songs: LibrarySong[], { method, amount }: SplitOptions): SongGroup[] {
+export function splitSongs(songs: LibrarySong[], { method, amount, addedWord = 'Added' }: SplitOptions): SongGroup[] {
   if (method === 'size') {
     const size = Math.max(1, Math.floor(amount) || 1);
     return Array.from({ length: Math.ceil(songs.length / size) }, (_, index) => ({
@@ -62,7 +64,7 @@ export function splitSongs(songs: LibrarySong[], { method, amount }: SplitOption
       // Spotify gives unknown dates as the year 0000, and very old playlists as 1970.
       if (!/^[12]\d{3}$/.test(year) || (method === 'added' && year < '2006')) add(OTHER, 'No date', song);
       else if (method === 'decade') add(year.slice(0, 3), `${year.slice(0, 3)}0s`, song);
-      else add(year, `Added in ${year}`, song);
+      else add(year, `${addedWord} in ${year}`, song);
     }
   }
 

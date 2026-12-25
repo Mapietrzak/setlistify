@@ -5,17 +5,27 @@ import { Button, ExternalLink, TextField } from '../../components/ui';
 import { errorMessage, UserError } from '../../lib/errors';
 import { countLabel } from '../../lib/format';
 import type { SongGroup, SplitMethod } from '../../lib/playlists/organize';
-import { moveSong, splitSongs } from '../../lib/playlists/organize';
+import { MAX_PLAYLIST_SONGS, moveSong, splitSongs } from '../../lib/playlists/organize';
 import type { Playlist } from '../../lib/spotify/api';
 import { addTracks, createPlaylist } from '../../lib/spotify/api';
-import type { LibrarySong } from '../../lib/spotify/library';
-import { getMyPlaylists, getPlaylistSongs } from '../../lib/spotify/library';
+import type { LibrarySong, PlaylistSummary } from '../../lib/spotify/library';
+import { getMyPlaylists, getPlaylistSongs, LIKED_SONGS } from '../../lib/spotify/library';
 import { useAsync } from '../../lib/useAsync';
 import { MAX_DESCRIPTION, MAX_NAME } from '../playlist/SaveForm';
 import { LoadError, Loading } from '../shows/Status';
 import { SkippedNote } from './SkippedNote';
 
-const METHODS: { method: SplitMethod; label: string; amount: number }[] = [
+interface Choice {
+  method: SplitMethod;
+  amount: number;
+}
+
+const MANY_SONGS = 1000;
+const MANY_SONGS_AMOUNT = 25;
+/** Each song has a menu of every group, so a long list would be slow to show at once. */
+const SONGS_SHOWN = 100;
+
+const METHODS: (Choice & { label: string })[] = [
   { method: 'artist', label: 'Artist', amount: 5 },
   { method: 'decade', label: 'Decade', amount: 0 },
   { method: 'added', label: 'Year added', amount: 0 },
@@ -25,11 +35,11 @@ const METHODS: { method: SplitMethod; label: string; amount: number }[] = [
 /** Turn one playlist into several new ones. */
 export function SplitPage() {
   const { id = '' } = useParams();
-  const [read, setRead] = useState(0);
+  const [[read, total], setRead] = useState([0, 0]);
   const { data, error, retry } = useAsync(id, async () => {
-    const playlist = (await getMyPlaylists()).find((item) => item.id === id);
+    const playlist = id === LIKED_SONGS.id ? LIKED_SONGS : (await getMyPlaylists()).find((item) => item.id === id);
     if (!playlist) throw new UserError("That playlist isn't in your Spotify library any more.");
-    return { playlist, ...(await getPlaylistSongs(id, setRead)) };
+    return { playlist, ...(await getPlaylistSongs(id, (...counts) => setRead(counts))) };
   });
 
   return (
@@ -39,7 +49,9 @@ export function SplitPage() {
       </Link>
       {error && <LoadError message={error} onRetry={retry} />}
       {!data && !error && (
-        <Loading>{read > 0 ? `Reading the playlist… ${countLabel(read, 'song')}` : 'Reading the playlist…'}</Loading>
+        <Loading>
+          {read > 0 ? `Reading the songs… ${read.toLocaleString()} of ${total.toLocaleString()}` : 'Reading the songs…'}
+        </Loading>
       )}
       {data && (
         <>
@@ -47,7 +59,7 @@ export function SplitPage() {
           {data.songs.length < 2 ? (
             <p className="mt-8 text-lg">There aren't enough songs in it to split.</p>
           ) : (
-            <Split key={id} name={data.playlist.name} songs={data.songs} />
+            <Split key={id} source={data.playlist} songs={data.songs} />
           )}
         </>
       )}
@@ -66,18 +78,28 @@ interface Saved {
   done: boolean;
 }
 
-function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
-  const [{ method, amount }, setChoice] = useState(METHODS[0]!);
-  const [groups, setGroups] = useState(() => groupsFor(name, songs, METHODS[0]!));
+function Split({ source, songs }: { source: PlaylistSummary; songs: LibrarySong[] }) {
+  const { name } = source;
+  const liked = source.id === LIKED_SONGS.id;
+  const methods = METHODS.map((choice) => ({
+    ...choice,
+    label: liked && choice.method === 'added' ? 'Year liked' : choice.label,
+    // Someone with thousands of songs would otherwise start with hundreds of playlists.
+    amount: choice.method === 'artist' && songs.length > MANY_SONGS ? MANY_SONGS_AMOUNT : choice.amount,
+  }));
+  const addedWord = liked ? 'Liked' : 'Added';
+  const [{ method, amount }, setChoice] = useState<Choice>(methods[0]!);
+  const [groups, setGroups] = useState(() => groupsFor(name, songs, { ...methods[0]!, addedWord }));
   const [stage, setStage] = useState<'editing' | 'saving' | 'failed' | 'saved'>('editing');
   const [error, setError] = useState('');
   const progress = useRef(new Map<string, Saved>());
   const [savedCount, setSavedCount] = useState(0);
   const chosen = groups.filter((group) => group.ticked && group.songs.length > 0);
+  const tooBig = chosen.find((group) => group.songs.length > MAX_PLAYLIST_SONGS);
 
-  function choose(choice: { method: SplitMethod; label: string; amount: number }) {
+  function choose(choice: Choice) {
     setChoice(choice);
-    setGroups(groupsFor(name, songs, choice));
+    setGroups(groupsFor(name, songs, { ...choice, addedWord }));
   }
 
   function change(id: string, changes: Partial<EditableGroup>) {
@@ -145,7 +167,7 @@ function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
       <fieldset disabled={!editing}>
         <div role="group" aria-label="Split by" className="mt-6 flex flex-wrap items-center gap-2">
           <span className="mr-1 text-lg">Split by</span>
-          {METHODS.map((choice) => (
+          {methods.map((choice) => (
             <Button
               key={choice.method}
               variant="quiet"
@@ -168,7 +190,7 @@ function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
               defaultValue={amount}
               onChange={(event) => {
                 const value = event.target.valueAsNumber;
-                if (value >= 1) choose({ method, label: '', amount: value });
+                if (value >= 1) choose({ method, amount: value });
               }}
             />
           </div>
@@ -180,19 +202,34 @@ function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
         )}
 
         <h2 className="mt-10 font-display text-3xl font-semibold">{countLabel(groups.length, 'group')}</h2>
+        {groups.length > 1 && (
+          <button
+            type="button"
+            className="mt-1 cursor-pointer text-accent underline underline-offset-3 hover:text-ink"
+            onClick={() => setGroups(groups.map((group) => ({ ...group, ticked: chosen.length === 0 })))}
+          >
+            {chosen.length === 0 ? 'Tick all' : 'Untick all'}
+          </button>
+        )}
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {groups.map((group) => (
             <Group key={group.id} group={group} groups={groups} onChange={change} onMove={move} />
           ))}
         </ul>
       </fieldset>
+      {tooBig && (
+        <p role="alert" className="mt-6 text-danger">
+          {tooBig.name} has {countLabel(tooBig.songs.length, 'song')}, but a Spotify playlist can only hold{' '}
+          {MAX_PLAYLIST_SONGS.toLocaleString()}. Untick it or split it another way.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-6 text-danger">
           {stage === 'failed' && `Not everything was saved (${savedCount} of ${chosen.length} finished). `}
           {error}
         </p>
       )}
-      <Button className="mt-8" disabled={chosen.length === 0 || stage === 'saving'} onClick={save}>
+      <Button className="mt-8" disabled={chosen.length === 0 || Boolean(tooBig) || stage === 'saving'} onClick={save}>
         {stage === 'saving'
           ? `Saving ${Math.min(savedCount + 1, chosen.length)} of ${chosen.length}…`
           : stage === 'failed'
@@ -203,8 +240,10 @@ function Split({ name, songs }: { name: string; songs: LibrarySong[] }) {
   );
 }
 
-function groupsFor(name: string, songs: LibrarySong[], options: { method: SplitMethod; amount: number }) {
+function groupsFor(name: string, songs: LibrarySong[], options: Choice & { addedWord: 'Added' | 'Liked' }) {
   return splitSongs(songs, options).map((group): EditableGroup => {
+    // "Liked in 2021" already says where the songs are from.
+    if (options.method === 'added' && options.addedWord === 'Liked') return { ...group, ticked: true };
     // Keep the original's name, so they're easy to find together on Spotify. Shorten it rather than the group's.
     const room = Math.max(0, MAX_NAME - group.name.length - 2);
     return { ...group, name: `${name.slice(0, room)}: ${group.name}`.slice(0, MAX_NAME), ticked: true };
@@ -220,6 +259,7 @@ interface GroupProps {
 
 function Group({ group, groups, onChange, onMove }: GroupProps) {
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(SONGS_SHOWN);
   return (
     <li className={`px-2 py-3 ${group.ticked ? '' : 'text-ink-muted'}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -250,7 +290,7 @@ function Group({ group, groups, onChange, onMove }: GroupProps) {
       </div>
       {open && (
         <ul className="mt-3 space-y-2 pl-8">
-          {group.songs.map((song, index) => (
+          {group.songs.slice(0, shown).map((song, index) => (
             <li key={`${song.uri} ${index}`} className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="min-w-40 flex-1 wrap-break-word">
                 {song.title} <span className="text-sm text-ink-muted">by {song.artists.join(', ')}</span>
@@ -274,6 +314,17 @@ function Group({ group, groups, onChange, onMove }: GroupProps) {
               )}
             </li>
           ))}
+          {group.songs.length > shown && (
+            <li>
+              <button
+                type="button"
+                className="cursor-pointer text-sm text-accent underline underline-offset-3 hover:text-ink"
+                onClick={() => setShown(shown + SONGS_SHOWN)}
+              >
+                Show more ({countLabel(group.songs.length - shown, 'song')} left)
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </li>

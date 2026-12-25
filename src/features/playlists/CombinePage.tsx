@@ -4,7 +4,7 @@ import { Page } from '../../app/Layout';
 import { countLabel } from '../../lib/format';
 import { MAX_PLAYLIST_SONGS, withoutDuplicates } from '../../lib/playlists/organize';
 import type { LibrarySong, PlaylistSummary } from '../../lib/spotify/library';
-import { getMyPlaylists, getPlaylistSongs } from '../../lib/spotify/library';
+import { getMyPlaylists, getPlaylistSongs, LIKED_SONGS } from '../../lib/spotify/library';
 import { useAsync } from '../../lib/useAsync';
 import { MAX_DESCRIPTION, SaveForm } from '../playlist/SaveForm';
 import { LoadError, Loading } from '../shows/Status';
@@ -23,7 +23,7 @@ export function CombinePage() {
   const [read, setRead] = useState(0);
 
   async function load(): Promise<Source[]> {
-    const playlists = await getMyPlaylists();
+    const playlists = [LIKED_SONGS, ...(await getMyPlaylists())];
     const sources: Source[] = [];
     let before = 0;
     for (const id of ids) {

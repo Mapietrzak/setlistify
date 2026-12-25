@@ -3,6 +3,7 @@ import { call } from './api';
 /** Spotify's most per request. */
 const PLAYLISTS_PER_REQUEST = 50;
 const SONGS_PER_REQUEST = 100;
+const LIKED_SONGS_PER_REQUEST = 50;
 
 export interface PlaylistSummary {
   id: string;
@@ -10,10 +11,23 @@ export interface PlaylistSummary {
   name: string;
   owner: string;
   image: string | null;
-  songCount: number;
+  /** Null when it isn't known without reading them all. */
+  songCount: number | null;
 }
 
-/** A song in one of the user's playlists. Only kept while the page is open. */
+/** The user's liked songs, which Spotify keeps apart from playlists. */
+export const LIKED_SONGS: PlaylistSummary = {
+  id: 'liked',
+  url: 'https://open.spotify.com/collection/tracks',
+  name: 'Liked Songs',
+  owner: '',
+  image: null,
+  songCount: null,
+};
+
+type OnProgress = (read: number, total: number) => void;
+
+/** A song in one of the user's playlists or liked songs. Only kept while the page is open. */
 export interface LibrarySong {
   uri: string;
   title: string;
@@ -22,7 +36,7 @@ export interface LibrarySong {
   isrc: string | null;
   /** When the album came out: yyyy-MM-dd, or only the year or month for some old ones. */
   released: string;
-  /** When it was added to the playlist, or empty for some very old ones. */
+  /** When it was added to the playlist or liked, or empty for some very old ones. */
   addedAt: string;
 }
 
@@ -78,13 +92,15 @@ export async function getMyPlaylists(): Promise<PlaylistSummary[]> {
   });
 }
 
-/** A playlist's songs in order. `skipped` counts what can't go in another playlist or isn't a song. */
+/** A playlist's songs in order, or the liked songs, newest first. `skipped` counts what can't go in another playlist or isn't a song. */
 export async function getPlaylistSongs(
   id: string,
-  onProgress?: (read: number) => void,
+  onProgress?: OnProgress,
 ): Promise<{ songs: LibrarySong[]; skipped: number }> {
-  const path = `/playlists/${encodeURIComponent(id)}/items`;
-  const entries = await readAll<RawEntry>(path, SONGS_PER_REQUEST, onProgress);
+  const entries =
+    id === LIKED_SONGS.id
+      ? await readAll<RawEntry>('/me/tracks', LIKED_SONGS_PER_REQUEST, onProgress)
+      : await readAll<RawEntry>(`/playlists/${encodeURIComponent(id)}/items`, SONGS_PER_REQUEST, onProgress);
   const songs = entries.flatMap((entry): LibrarySong[] => {
     const raw = entry.item ?? entry.track;
     if (!raw || entry.is_local || raw.type === 'episode') return [];
@@ -102,13 +118,13 @@ export async function getPlaylistSongs(
   return { songs, skipped: entries.length - songs.length };
 }
 
-async function readAll<T>(path: string, limit: number, onProgress?: (read: number) => void): Promise<T[]> {
+async function readAll<T>(path: string, limit: number, onProgress?: OnProgress): Promise<T[]> {
   const all: T[] = [];
   for (;;) {
     const response = await call(`${path}?${new URLSearchParams({ limit: String(limit), offset: String(all.length) })}`);
     const { items, total } = (await response.json()) as PageOf<T>;
     all.push(...items);
-    onProgress?.(all.length);
+    onProgress?.(all.length, total);
     if (items.length === 0 || all.length >= total) return all;
   }
 }
